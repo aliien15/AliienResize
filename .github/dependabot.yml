@@ -13,6 +13,7 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
+      - dependency-name: "org.jetbrains.kotlin:*"
       - dependency-name: "io.papermc.paper:paper-api"
       - dependency-name: "com.mysql:mysql-connector-j"
       - dependency-name: "mysql:mysql-connector-java"
