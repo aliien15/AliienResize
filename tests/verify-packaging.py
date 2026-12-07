@@ -15,7 +15,7 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def verify(artifact, version, kotlin_version):
+def verify(artifact, version, kotlin_version, paper_version):
     with ZipFile(artifact) as jar:
         names = set(jar.namelist())
         for entry in (
@@ -27,11 +27,13 @@ def verify(artifact, version, kotlin_version):
             'com/aliiensmp/aliienresize/bstats/bukkit/Metrics.class',
         ):
             require(entry in names, f'Missing packaged class: {entry}')
+
         for prefix in (
             'com/aliiensmp/core/', 'com/zaxxer/hikari/', 'dev/dejvokep/boostedyaml/',
             'co/aikar/commands/', 'org/bstats/', 'org/bukkit/', 'io/papermc/',
             'me/clip/placeholderapi/', 'kotlin/', 'org/junit/',
             'org/sqlite/', 'org/h2/', 'com/mysql/', 'org/mariadb/jdbc/',
+            'org/junit/', 'org/mockito/', 'be/seeseemelk/mockbukkit/', 'org/mockbukkit/',
             'com/aliiensmp/aliienresize/core/lib/mysql/',
             'com/aliiensmp/aliienresize/core/lib/mariadb/',
         ):
@@ -40,6 +42,8 @@ def verify(artifact, version, kotlin_version):
         require(not any('coinsengine' in name.lower() for name in names),
                 'Removed CoinsEngine adapter is still packaged')
         descriptor = jar.read('plugin.yml').decode('utf-8')
+        require(re.search(r"(?m)^api-version: ['\"]?" + re.escape(paper_version) + r"['\"]?$", descriptor),
+                'Plugin API version does not match the Paper dependency')
         require('${' not in descriptor, 'Unresolved Maven property in plugin.yml')
         require(re.search(r"(?m)^version: ['\"]?" + re.escape(version) + r"['\"]?$", descriptor),
                 'Plugin version does not match pom.xml')
@@ -47,6 +51,7 @@ def verify(artifact, version, kotlin_version):
                 'Unexpected plugin entrypoint')
         require('folia-supported: true' in descriptor, 'Folia support flag missing')
         require('CoinsEngine' not in descriptor, 'CoinsEngine soft dependency remains')
+
         libraries_section = descriptor.split('\nlibraries:\n', 1)
         require(len(libraries_section) == 2, 'Missing runtime libraries')
         libraries = re.findall(r'^  - (\S+)\s*$',
@@ -60,6 +65,7 @@ def verify(artifact, version, kotlin_version):
         }
         require(len(libraries) == len(expected) and set(libraries) == expected,
                 f'Unexpected runtime libraries: {libraries}')
+
         for resource in ('settings.yml', 'messages.yml', 'sizes.yml',
                          'main-menu.yml', 'confirmation-menu.yml'):
             require(resource in names, f'Missing default config: {resource}')
@@ -70,6 +76,7 @@ def verify(artifact, version, kotlin_version):
                 provider = line.split('#', 1)[0].strip()
                 require(not provider or provider.replace('.', '/') + '.class' in names,
                         f'Dangling JDBC service provider: {provider}')
+
     print(f'Packaging checks passed: {artifact.name}')
 
 
@@ -78,4 +85,6 @@ if __name__ == '__main__':
     version = pom.findtext('m:version', namespaces=NS)
     kotlin_version = pom.findtext('m:properties/m:kotlin.version', namespaces=NS)
     artifact = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'target' / f'AliienResize-{version}.jar'
-    verify(artifact, version, kotlin_version)
+    paper = pom.findtext("m:dependencies/m:dependency[m:artifactId='paper-api']/m:version", namespaces=NS)
+
+    verify(artifact, version, kotlin_version, paper.split('-', 1)[0])

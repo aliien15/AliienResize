@@ -1,0 +1,6 @@
+name: AliienResizeCompatibility
+version: '1'
+main: probe.ResizeProbe
+api-version: '1.21.1'
+folia-supported: true
+depend: [AliienResize]

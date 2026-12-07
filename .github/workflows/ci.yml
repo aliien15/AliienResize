@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -36,6 +36,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Check out pinned AliienCore dependency
         uses: actions/checkout@v7.0.1
         with:
@@ -57,8 +58,19 @@ jobs:
       - name: Install shaded AliienCore dependency
         working-directory: .ci/AliienCore
         run: mvn --batch-mode --no-transfer-progress -Dmaven.test.skip=true clean install
-      - name: Build and verify packaged plugin
-        run: python3 tests/run-checks.py
+      - name: Test and verify packaged plugin
+        env:
+          PUSH_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: python3 tests/run-checks.py --push-base "$PUSH_BASE"
+      - name: Upload test and coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: test-reports
+          path: |
+            target/surefire-reports/
+            target/site/jacoco/
+          retention-days: 14
       - name: Upload verified plugin JAR
         uses: actions/upload-artifact@v7.0.1
         with:
@@ -66,3 +78,112 @@ jobs:
           path: target/AliienResize-*.jar
           if-no-files-found: error
           retention-days: 14
+      - name: Package the real-server probe separately
+        if: github.event_name == 'pull_request'
+        run: jar cf target/ResizeProbe.jar -C target/test-classes probe -C tests/probe plugin.yml
+      - uses: actions/upload-artifact@v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          name: resize-probe
+          path: target/ResizeProbe.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  compatibility-matrix:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.releases.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Test release selection and failure handling
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Discover stable Paper and Folia releases from 1.21.1 through 26.3
+        id: releases
+        run: python3 tests/minecraft_compatibility.py matrix --output target/compatibility-matrix.json
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: compatibility-matrix
+          path: target/compatibility-matrix.json
+
+  minecraft-compatibility:
+    if: github.event_name == 'pull_request'
+    needs: [compatibility-matrix, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.compatibility-matrix.outputs.matrix) }}
+    name: ${{ matrix.project }} ${{ matrix.minecraft }} (Java ${{ matrix.java }})
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5.7.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: actions/setup-python@v7.0.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: AliienResize
+          path: compatibility-artifact
+      - uses: actions/download-artifact@v8
+        with:
+          name: resize-probe
+          path: compatibility-artifact
+      - name: Test the verified plugin on the real server
+        env:
+          COMPATIBILITY_TARGET: ${{ toJSON(matrix) }}
+        run: |
+          python3 tests/minecraft_compatibility.py run \
+            --target "$COMPATIBILITY_TARGET" \
+            --probe compatibility-artifact/ResizeProbe.jar \
+            --plugin compatibility-artifact/AliienResize-*.jar \
+            --directory target/minecraft-server
+      - name: Upload server logs and probe result
+        if: always()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: server-${{ matrix.project }}-${{ matrix.minecraft }}
+          path: |
+            target/minecraft-server/target.json
+            target/minecraft-server/console.log
+            target/minecraft-server/logs/
+            target/minecraft-server/crash-reports/
+            target/minecraft-server/plugins/AliienResizeCompatibility/result.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  compatibility-result:
+    name: Minecraft compatibility
+    if: always() && github.event_name == 'pull_request'
+    needs: [verify, compatibility-matrix, minecraft-compatibility]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every verification and runtime job to succeed
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          results = json.loads(os.environ['JOB_RESULTS'])
+          failed = {name: job['result'] for name, job in results.items() if job['result'] != 'success'}
+          if failed:
+              print(f'Compatibility checks did not all succeed: {failed}')
+              sys.exit(1)
+          print('All verification and Minecraft runtime checks passed.')
+          PY
