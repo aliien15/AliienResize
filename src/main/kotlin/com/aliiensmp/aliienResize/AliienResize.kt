@@ -28,14 +28,14 @@ import com.aliiensmp.core.utils.DebugUtils
 import com.aliiensmp.core.utils.MessageUtils
 import com.aliiensmp.core.utils.updatechecker.UpdateChecker
 import com.aliiensmp.core.utils.updatechecker.UpdateNotifyListener
-import org.bstats.bukkit.Metrics
-import org.bukkit.command.CommandSender
-import org.bukkit.entity.Player
-import org.bukkit.plugin.java.JavaPlugin
 import java.util.*
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.logging.Level
+import org.bstats.bukkit.Metrics
+import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
+import org.bukkit.plugin.java.JavaPlugin
 
 class AliienResize : JavaPlugin() {
 
@@ -69,7 +69,8 @@ class AliienResize : JavaPlugin() {
         private set
 
     companion object {
-        private const val GIST = "https://gist.githubusercontent.com/aliien15/ecb083083130349214c79c53f73913fa/raw/AliienResize-version.txt"
+        private const val GIST =
+            "https://gist.githubusercontent.com/aliien15/ecb083083130349214c79c53f73913fa/raw/AliienResize-version.txt"
     }
 
     override fun onEnable() {
@@ -106,23 +107,30 @@ class AliienResize : JavaPlugin() {
     override fun onDisable() {
         DebugUtils.send("AliienResize disable sequence initiated. Saving all online players...")
         if (::playerDataService.isInitialized) {
-            val saveTasks = server.onlinePlayers.map { player ->
-                playerDataService.savePlayer(player.uniqueId)
-            }
+            val saveTasks =
+                server.onlinePlayers.map { player -> playerDataService.savePlayer(player.uniqueId) }
 
-            val allSaved = try {
-                CompletableFuture.allOf(*saveTasks.toTypedArray()).get(5, TimeUnit.SECONDS)
-                saveTasks.all { it.getNow(false) }
-            } catch (e: Exception) {
-                logger.log(Level.WARNING, "Failed or timed out while saving player resize data during shutdown.", e)
-                false
-            }
+            val allSaved =
+                try {
+                    CompletableFuture.allOf(*saveTasks.toTypedArray()).get(5, TimeUnit.SECONDS)
+                    saveTasks.all { it.getNow(false) }
+                } catch (e: Exception) {
+                    logger.log(
+                        Level.WARNING,
+                        "Failed or timed out while saving player resize data during shutdown.",
+                        e,
+                    )
+                    false
+                }
 
             playerDataService.clearCache()
             if (allSaved) {
                 DebugUtils.send("All online player data saved and cache cleared.")
             } else {
-                DebugUtils.send(Level.WARNING, "Player data cache cleared after save flush failed or timed out.")
+                DebugUtils.send(
+                    Level.WARNING,
+                    "Player data cache cleared after save flush failed or timed out.",
+                )
             }
         }
 
@@ -139,16 +147,25 @@ class AliienResize : JavaPlugin() {
         val menuLayoutConverter = MenuLayoutConverter(mainMenuFile, sizesFile)
 
         if (!menuLayoutConverter.needsConverting()) {
-            DebugUtils.send("Menu layout convertion detected as not needed, therefore it is being skipped.")
+            DebugUtils.send(
+                "Menu layout convertion detected as not needed, therefore it is being skipped."
+            )
             return
         }
 
-        DebugUtils.send("Initializing menu layout conversion (this was due to the 1.6.0 update, if you don't know what this is/does feel free to reach out with questions)")
+        DebugUtils.send(
+            "Initializing menu layout conversion (this was due to the 1.6.0 update, if you don't know what this is/does feel free to reach out with questions)"
+        )
         menuLayoutConverter.convert().thenAccept { success ->
             if (success) {
-                DebugUtils.send("Successfully converted your config from the old menu layout to the new layout")
+                DebugUtils.send(
+                    "Successfully converted your config from the old menu layout to the new layout"
+                )
             } else {
-                DebugUtils.send(Level.WARNING, "Failed to convert config to the new layout. This is probably due to an error during the process")
+                DebugUtils.send(
+                    Level.WARNING,
+                    "Failed to convert config to the new layout. This is probably due to an error during the process",
+                )
             }
         }
     }
@@ -170,51 +187,67 @@ class AliienResize : JavaPlugin() {
         val dbType = settingsFile.getString("database.type", "NONE").uppercase(Locale.ROOT)
         DebugUtils.send("Setting up database with provider type: $dbType")
 
-        databaseProvider = when (dbType) {
-            "MYSQL" -> {
-                AliienCore.getDatabase().connectMySQL(
-                    settingsFile.getString("database.settings.host", "localhost"),
-                    settingsFile.getInt("database.settings.port", 3306),
-                    settingsFile.getString("database.settings.database", "server"),
-                    settingsFile.getString("database.settings.username", "root"),
-                    settingsFile.getString("database.settings.password", "password"),
-                    settingsFile.getInt("database.settings.advanced.max-pool-size", 10),
-                    settingsFile.getInt("database.settings.advanced.min-idle", 10),
-                    settingsFile.getLong("database.settings.advanced.connection-timeout", 10000L),
-                    settingsFile.getLong("database.settings.advanced.max-lifetime", 1800000L)
-                )
-                MySQL()
+        databaseProvider =
+            when (dbType) {
+                "MYSQL" -> {
+                    AliienCore.getDatabase()
+                        .connectMySQL(
+                            settingsFile.getString("database.settings.host", "localhost"),
+                            settingsFile.getInt("database.settings.port", 3306),
+                            settingsFile.getString("database.settings.database", "server"),
+                            settingsFile.getString("database.settings.username", "root"),
+                            settingsFile.getString("database.settings.password", "password"),
+                            settingsFile.getInt("database.settings.advanced.max-pool-size", 10),
+                            settingsFile.getInt("database.settings.advanced.min-idle", 10),
+                            settingsFile.getLong(
+                                "database.settings.advanced.connection-timeout",
+                                10000L,
+                            ),
+                            settingsFile.getLong(
+                                "database.settings.advanced.max-lifetime",
+                                1800000L,
+                            ),
+                        )
+                    MySQL()
+                }
+                "MARIADB" -> {
+                    AliienCore.getDatabase()
+                        .connectMariaDB(
+                            settingsFile.getString("database.settings.host", "localhost"),
+                            settingsFile.getInt("database.settings.port", 3306),
+                            settingsFile.getString("database.settings.database", "server"),
+                            settingsFile.getString("database.settings.username", "root"),
+                            settingsFile.getString("database.settings.password", "password"),
+                            settingsFile.getInt("database.settings.advanced.max-pool-size", 10),
+                            settingsFile.getInt("database.settings.advanced.min-idle", 10),
+                            settingsFile.getLong(
+                                "database.settings.advanced.connection-timeout",
+                                10000L,
+                            ),
+                            settingsFile.getLong(
+                                "database.settings.advanced.max-lifetime",
+                                1800000L,
+                            ),
+                        )
+                    MariaDB()
+                }
+                "NONE" -> None()
+                "H2" -> {
+                    AliienCore.getDatabase().connectH2(this, "database")
+                    H2()
+                }
+                "SQLITE" -> {
+                    AliienCore.getDatabase().connectSQLite(this, "database")
+                    SQLite()
+                }
+                else -> {
+                    logger.warning("Invalid database type detected, therefore defaulting to NONE.")
+                    None()
+                }
             }
-            "MARIADB" -> {
-                AliienCore.getDatabase().connectMariaDB(
-                    settingsFile.getString("database.settings.host", "localhost"),
-                    settingsFile.getInt("database.settings.port", 3306),
-                    settingsFile.getString("database.settings.database", "server"),
-                    settingsFile.getString("database.settings.username", "root"),
-                    settingsFile.getString("database.settings.password", "password"),
-                    settingsFile.getInt("database.settings.advanced.max-pool-size", 10),
-                    settingsFile.getInt("database.settings.advanced.min-idle", 10),
-                    settingsFile.getLong("database.settings.advanced.connection-timeout", 10000L),
-                    settingsFile.getLong("database.settings.advanced.max-lifetime", 1800000L)
-                )
-                MariaDB()
-            }
-            "NONE" -> None()
-            "H2" -> {
-                AliienCore.getDatabase().connectH2(this, "database")
-                H2()
-            }
-            "SQLITE" -> {
-                AliienCore.getDatabase().connectSQLite(this, "database")
-                SQLite()
-            }
-            else -> {
-                logger.warning("Invalid database type detected, therefore defaulting to NONE.")
-                None()
-            }
-        }
 
-        return databaseProvider.init()
+        return databaseProvider
+            .init()
             .thenApply { success ->
                 if (success) {
                     DebugUtils.send("Database provider initialized successfully.")
@@ -223,7 +256,8 @@ class AliienResize : JavaPlugin() {
                 }
 
                 success
-            }.exceptionally { ex ->
+            }
+            .exceptionally { ex ->
                 logger.log(Level.SEVERE, "Database provider failed to initialize.", ex)
                 false
             }
@@ -234,26 +268,33 @@ class AliienResize : JavaPlugin() {
         val commandManager = PaperCommandManager(this)
 
         commandManager.locales.addMessage(Locale.ENGLISH, MessageKeys.ERROR_PREFIX, Messages.PREFIX)
-        commandManager.locales.addMessage(Locale.ENGLISH, MessageKeys.PERMISSION_DENIED, Messages.NO_PERM)
+        commandManager.locales.addMessage(
+            Locale.ENGLISH,
+            MessageKeys.PERMISSION_DENIED,
+            Messages.NO_PERM,
+        )
 
-        commandManager.commandCompletions.registerCompletion("menu_filters") { listOf("all", "owned", "locked", "purchasable", "small", "big") }
-        commandManager.commandCompletions.registerCompletion("resize_ids") { Sizes.SIZES_BY_ID.keys }
+        commandManager.commandCompletions.registerCompletion("menu_filters") {
+            listOf("all", "owned", "locked", "purchasable", "small", "big")
+        }
+        commandManager.commandCompletions.registerCompletion("resize_ids") {
+            Sizes.SIZES_BY_ID.keys
+        }
         commandManager.commandCompletions.registerCompletion("accessible_resize_ids") { c ->
             val player = c.player ?: return@registerCompletion emptyList()
-            Sizes.SIZES_BY_ID.values
-                .filter { player.hasPermission(it.permission) }
-                .map { it.id }
+            Sizes.SIZES_BY_ID.values.filter { player.hasPermission(it.permission) }.map { it.id }
         }
 
         commandManager.commandContexts.registerContext(SizeNode::class.java) { c ->
             val sizeId = c.popFirstArg()
             val player = c.player
 
-            val sizeNode = Sizes.SIZES_BY_ID[sizeId]
-                ?: run {
-                    if (Settings.SOUNDS_ENABLED) player?.let { Settings.ERROR_SOUND?.play(it) }
-                    throw InvalidCommandArgument(Messages.NULL_ID, false)
-                }
+            val sizeNode =
+                Sizes.SIZES_BY_ID[sizeId]
+                    ?: run {
+                        if (Settings.SOUNDS_ENABLED) player?.let { Settings.ERROR_SOUND?.play(it) }
+                        throw InvalidCommandArgument(Messages.NULL_ID, false)
+                    }
 
             sizeNode
         }
@@ -319,12 +360,10 @@ class AliienResize : JavaPlugin() {
         }
 
         server.pluginManager.registerEvents(
-            UpdateNotifyListener(
-                this,
-                GIST,
-                "aliien.resize.admin.version-notify"
-            ) { ColorUtils.color(Messages.NEW_VERSION) },
-            this
+            UpdateNotifyListener(this, GIST, "aliien.resize.admin.version-notify") {
+                ColorUtils.color(Messages.NEW_VERSION)
+            },
+            this,
         )
     }
 

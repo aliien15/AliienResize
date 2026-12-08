@@ -1,15 +1,15 @@
 package com.aliiensmp.aliienResize.utils
 
+import kotlin.math.floor
 import org.bukkit.attribute.Attribute
 import org.bukkit.entity.Player
 import org.bukkit.util.BoundingBox
-import kotlin.math.floor
 
 object ResizeUtils {
 
     /**
-     * Checks if a player has enough space to resize before actually resizing,
-     * avoiding players glitching/clipping through blocks
+     * Checks if a player has enough space to resize before actually resizing, avoiding players
+     * glitching/clipping through blocks
      *
      * @param player player to check
      * @param newScale the size/scale they want to go to
@@ -17,7 +17,10 @@ object ResizeUtils {
     fun hasEnoughSpace(player: Player, newScale: Double): Boolean {
         val currentPlayerScale = player.getAttribute(Attribute.GENERIC_SCALE)?.value ?: 1.0
 
-        if (currentPlayerScale >= newScale || player.hasPermission("aliien.resize.bypass.collisioncheck")) {
+        if (
+            currentPlayerScale >= newScale ||
+                player.hasPermission("aliien.resize.bypass.collisioncheck")
+        ) {
             return true
         }
 
@@ -25,10 +28,15 @@ object ResizeUtils {
         val height = 1.8 * newScale
         val loc = player.location
 
-        val playerBox = BoundingBox(
-            loc.x - halfWidth, loc.y, loc.z - halfWidth,
-            loc.x + halfWidth, loc.y + height, loc.z + halfWidth
-        )
+        val playerBox =
+            BoundingBox(
+                loc.x - halfWidth,
+                loc.y,
+                loc.z - halfWidth,
+                loc.x + halfWidth,
+                loc.y + height,
+                loc.z + halfWidth,
+            )
 
         val xMin = floor(playerBox.minX).toInt()
         val yMin = floor(playerBox.minY).toInt()

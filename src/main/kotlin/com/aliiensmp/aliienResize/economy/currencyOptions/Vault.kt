@@ -18,6 +18,9 @@ class Vault(private val plugin: AliienResize, override val suffix: String) : Cur
     override fun withdraw(player: Player, amount: Double): Boolean {
         if (!hasBalance(player, amount)) return false
 
-        return plugin.vaultExpansion?.economy?.withdrawPlayer(player, amount)?.transactionSuccess() == true
+        return plugin.vaultExpansion
+            ?.economy
+            ?.withdrawPlayer(player, amount)
+            ?.transactionSuccess() == true
     }
 }

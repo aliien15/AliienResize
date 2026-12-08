@@ -14,13 +14,13 @@ import com.aliiensmp.core.menu.AliienGUI
 import com.aliiensmp.core.menu.ClickableItem
 import com.aliiensmp.core.utils.DebugUtils
 import com.aliiensmp.core.utils.MessageUtils
-import org.bukkit.Bukkit
-import org.bukkit.entity.Player
-import org.bukkit.inventory.ItemStack
 import java.util.logging.Level
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
+import org.bukkit.Bukkit
+import org.bukkit.entity.Player
+import org.bukkit.inventory.ItemStack
 
 class ResizeMenu(private val plugin: AliienResize) {
 
@@ -34,14 +34,19 @@ class ResizeMenu(private val plugin: AliienResize) {
 
         val currentPlayerScale = plugin.playerDataService.getPlayerData(player.uniqueId).scale
         val gui = AliienGUI(Sizes.MENU_TITLE, Sizes.MENU_ROWS)
-        val sizeItems = Sizes.SIZE_MENU_ITEMS.filter { item -> shouldDisplayItem(player, item, sizeFilter) }
+        val sizeItems =
+            Sizes.SIZE_MENU_ITEMS.filter { item -> shouldDisplayItem(player, item, sizeFilter) }
 
         populateSizes(gui, player, currentPlayerScale, page, sizeItems)
         populateActionItems(gui, player, page, sizeFilter)
         gui.open(player, page)
     }
 
-    private fun shouldDisplayItem(player: Player, item: CachedSizeItem, sizeFilter: SizeFilter): Boolean {
+    private fun shouldDisplayItem(
+        player: Player,
+        item: CachedSizeItem,
+        sizeFilter: SizeFilter,
+    ): Boolean {
         return when (sizeFilter) {
             SizeFilter.ALL -> true
             SizeFilter.OWNED -> player.hasPermission(item.permission)
@@ -52,63 +57,93 @@ class ResizeMenu(private val plugin: AliienResize) {
         } == true
     }
 
-    private fun populateSizes(gui: AliienGUI, player: Player, currentScale: Double, page: Int, items: List<CachedSizeItem>) {
-        gui.setItems(
-            Sizes.SIZES_SLOTS,
-            items,
-            page
-        ) { cachedItem ->
+    private fun populateSizes(
+        gui: AliienGUI,
+        player: Player,
+        currentScale: Double,
+        page: Int,
+        items: List<CachedSizeItem>,
+    ) {
+        gui.setItems(Sizes.SIZES_SLOTS, items, page) { cachedItem ->
             val sizeNode = Sizes.SIZES_BY_ID[cachedItem.id]!!
             val hasAccess = hasPermission(player, sizeNode.permission)
             val displayItem = selectSizeItem(cachedItem, hasAccess, currentScale)
             val confirmationItem = cachedItem.availableItem.clone()
 
             ClickableItem.of(displayItem) {
-                player.scheduler.run(plugin, { _ -> handleSizeClick(player, sizeNode, page, confirmationItem) }, null)
+                player.scheduler.run(
+                    plugin,
+                    { _ -> handleSizeClick(player, sizeNode, page, confirmationItem) },
+                    null,
+                )
             }
         }
     }
 
-    private fun populateActionItems(gui: AliienGUI, player: Player, page: Int, sizeFilter: SizeFilter) {
+    private fun populateActionItems(
+        gui: AliienGUI,
+        player: Player,
+        page: Int,
+        sizeFilter: SizeFilter,
+    ) {
         Sizes.ACTION_ITEMS_BY_PAGE[page]?.forEach { cachedItem ->
             val item = cachedItem.item.clone()
             if (MenuAction.FILTER == cachedItem.action) {
-                item.itemMeta = item.itemMeta?.apply {
-                    if (hasDisplayName()) {
-                        val currentName = displayName()
-                        if (currentName != null) {
-                            displayName(currentName.replaceText { builder ->
-                                builder.matchLiteral("%filter%").replacement(sizeFilter.displayName)
-                            })
+                item.itemMeta =
+                    item.itemMeta?.apply {
+                        if (hasDisplayName()) {
+                            val currentName = displayName()
+                            if (currentName != null) {
+                                displayName(
+                                    currentName.replaceText { builder ->
+                                        builder
+                                            .matchLiteral("%filter%")
+                                            .replacement(sizeFilter.displayName)
+                                    }
+                                )
+                            }
                         }
-                    }
 
-                    if (hasLore()) {
-                        val currentLore = lore()
-                        if (currentLore != null) {
-                            lore(currentLore.map { line ->
-                                line.replaceText { builder ->
-                                    builder.matchLiteral("%filter%").replacement(sizeFilter.displayName)
-                                }
-                            })
+                        if (hasLore()) {
+                            val currentLore = lore()
+                            if (currentLore != null) {
+                                lore(
+                                    currentLore.map { line ->
+                                        line.replaceText { builder ->
+                                            builder
+                                                .matchLiteral("%filter%")
+                                                .replacement(sizeFilter.displayName)
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
-                }
             }
-            val clickableItem = if (MenuAction.NONE == cachedItem.action)
-                ClickableItem.empty(item)
-            else
-                ClickableItem.of(item) {
-                    player.scheduler.run(plugin, { _ -> handleActionClick(player, cachedItem, page, sizeFilter) }, null)
-                }
+            val clickableItem =
+                if (MenuAction.NONE == cachedItem.action) ClickableItem.empty(item)
+                else
+                    ClickableItem.of(item) {
+                        player.scheduler.run(
+                            plugin,
+                            { _ -> handleActionClick(player, cachedItem, page, sizeFilter) },
+                            null,
+                        )
+                    }
             gui.setItem(cachedItem.slot, clickableItem)
         }
     }
 
-    private fun handleActionClick(player: Player, cachedItem: CachedActionItem, page: Int, sizeFilter: SizeFilter) {
+    private fun handleActionClick(
+        player: Player,
+        cachedItem: CachedActionItem,
+        page: Int,
+        sizeFilter: SizeFilter,
+    ) {
         DebugUtils.send("Player ${player.name} clicked ActionItem: ${cachedItem.action}")
         when (cachedItem.action) {
-            MenuAction.NEXT_PAGE, MenuAction.PREVIOUS_PAGE -> {
+            MenuAction.NEXT_PAGE,
+            MenuAction.PREVIOUS_PAGE -> {
                 Settings.CLICK_SOUND?.play(player, Settings.SOUNDS_ENABLED)
                 openMenu(player, cachedItem.targetPage)
             }
@@ -117,7 +152,9 @@ class ResizeMenu(private val plugin: AliienResize) {
                 player.closeInventory()
 
                 if (!ResizeUtils.hasEnoughSpace(player, 1.0)) {
-                    DebugUtils.send("Player ${player.name} failed clear condition: Blocked by space.")
+                    DebugUtils.send(
+                        "Player ${player.name} failed clear condition: Blocked by space."
+                    )
                     MessageUtils.send(player, Messages.PREFIX, Messages.RESIZE_FAIL)
                     Settings.ERROR_SOUND?.play(player, Settings.SOUNDS_ENABLED)
                     return
@@ -137,7 +174,12 @@ class ResizeMenu(private val plugin: AliienResize) {
         }
     }
 
-    private fun handleSizeClick(player: Player, sizeNode: SizeNode, currentPage: Int, confirmationItem: ItemStack) {
+    private fun handleSizeClick(
+        player: Player,
+        sizeNode: SizeNode,
+        currentPage: Int,
+        confirmationItem: ItemStack,
+    ) {
         DebugUtils.send("Player ${player.name} clicked SizeNode: ${sizeNode.id}")
         if (hasPermission(player, sizeNode.permission)) {
             player.applyScale(sizeNode)
@@ -145,9 +187,18 @@ class ResizeMenu(private val plugin: AliienResize) {
         }
 
         if (sizeNode.price.isPurchasable) {
-            DebugUtils.send("Size ${sizeNode.id} is purchasable. Processing logic for ${player.name}")
+            DebugUtils.send(
+                "Size ${sizeNode.id} is purchasable. Processing logic for ${player.name}"
+            )
             if (Settings.CONFIRMATION_MENU_ENABLED) {
-                ConfirmationMenu(plugin).openMenu(player, sizeNode, confirmationItem, { handlePurchase(player, sizeNode) }, { openMenu(player, currentPage) })
+                ConfirmationMenu(plugin)
+                    .openMenu(
+                        player,
+                        sizeNode,
+                        confirmationItem,
+                        { handlePurchase(player, sizeNode) },
+                        { openMenu(player, currentPage) },
+                    )
             } else {
                 handlePurchase(player, sizeNode)
             }
@@ -160,7 +211,9 @@ class ResizeMenu(private val plugin: AliienResize) {
 
     private fun Player.applyScale(sizeNode: SizeNode) {
         if (!ResizeUtils.hasEnoughSpace(this, sizeNode.scale)) {
-            DebugUtils.send("Player ${this.name} failed to resize to ${sizeNode.id}: Not enough space.")
+            DebugUtils.send(
+                "Player ${this.name} failed to resize to ${sizeNode.id}: Not enough space."
+            )
             MessageUtils.send(this, Messages.PREFIX, Messages.RESIZE_FAIL)
             Settings.ERROR_SOUND?.play(this, Settings.SOUNDS_ENABLED)
             return
@@ -177,8 +230,14 @@ class ResizeMenu(private val plugin: AliienResize) {
     private fun handlePurchase(player: Player, sizeNode: SizeNode) {
         DebugUtils.send("Initiating purchase transaction for ${player.name} (Size: ${sizeNode.id})")
         if (!plugin.vaultExpansion.hasPermissions) {
-            DebugUtils.send(Level.SEVERE, "Purchase transaction failed: Vault permissions provider not found.")
-            plugin.logger.log(Level.SEVERE, "Sizes purchase cancelled due to not finding any Vault permissions provider.")
+            DebugUtils.send(
+                Level.SEVERE,
+                "Purchase transaction failed: Vault permissions provider not found.",
+            )
+            plugin.logger.log(
+                Level.SEVERE,
+                "Sizes purchase cancelled due to not finding any Vault permissions provider.",
+            )
             Settings.ERROR_SOUND?.play(player, Settings.SOUNDS_ENABLED)
 
             Bukkit.getOnlinePlayers()
@@ -187,24 +246,29 @@ class ResizeMenu(private val plugin: AliienResize) {
                     MessageUtils.send(
                         it,
                         Messages.PREFIX,
-                        "<red>Vault permissions provider is currently not setup properly, which just prevented a player from purchasing a size!"
+                        "<red>Vault permissions provider is currently not setup properly, which just prevented a player from purchasing a size!",
                     )
                     Settings.ERROR_SOUND?.play(it, Settings.SOUNDS_ENABLED)
                 }
             return
         }
 
-        val currency: CurrencyProvider? = plugin.currencyManager.getCurrency(sizeNode.price.currency)
+        val currency: CurrencyProvider? =
+            plugin.currencyManager.getCurrency(sizeNode.price.currency)
 
         if (currency == null || !currency.isValid) {
-            DebugUtils.send(Level.SEVERE, "Purchase transaction failed: Invalid currency provider (${sizeNode.price.currency})")
+            DebugUtils.send(
+                Level.SEVERE,
+                "Purchase transaction failed: Invalid currency provider (${sizeNode.price.currency})",
+            )
             Settings.ERROR_SOUND?.play(player, Settings.SOUNDS_ENABLED)
             MessageUtils.send(player, Messages.PREFIX, Messages.PURCHASE_UNAVAILABLE)
             return
         }
 
         val price = sizeNode.price.price
-        val formattedPrice = if (round(price) == price) price.toLong().toString() else price.toString()
+        val formattedPrice =
+            if (round(price) == price) price.toLong().toString() else price.toString()
         val suffixText = plugin.currencyManager.getSuffix(sizeNode.price.currency)
 
         if (!currency.hasBalance(player, price)) {
@@ -213,19 +277,25 @@ class ResizeMenu(private val plugin: AliienResize) {
             MessageUtils.send(
                 player,
                 Messages.PREFIX,
-                Messages.PURCHASE_FAIL.replace("%price%", formattedPrice).replace("%suffix%", suffixText)
+                Messages.PURCHASE_FAIL.replace("%price%", formattedPrice)
+                    .replace("%suffix%", suffixText),
             )
             return
         }
 
         if (!currency.withdraw(player, price)) {
-            DebugUtils.send(Level.SEVERE, "Purchase transaction failed for ${player.name}: Withdraw error.")
+            DebugUtils.send(
+                Level.SEVERE,
+                "Purchase transaction failed for ${player.name}: Withdraw error.",
+            )
             Settings.ERROR_SOUND?.play(player, Settings.SOUNDS_ENABLED)
             MessageUtils.send(player, Messages.PREFIX, Messages.PURCHASE_UNAVAILABLE)
             return
         }
 
-        DebugUtils.send("Purchase transaction successful for ${player.name} (Size: ${sizeNode.id}). Granting permissions and applying scale.")
+        DebugUtils.send(
+            "Purchase transaction successful for ${player.name} (Size: ${sizeNode.id}). Granting permissions and applying scale."
+        )
         player.grantPermission(sizeNode.permission)
         plugin.fileUtils.logPurchase(player, sizeNode, sizeNode.price)
         player.applyScale(sizeNode)
@@ -233,12 +303,14 @@ class ResizeMenu(private val plugin: AliienResize) {
         MessageUtils.send(player, Messages.PREFIX, Messages.PURCHASE_SUCCESS)
     }
 
-    private fun selectSizeItem(cachedItem: CachedSizeItem, hasAccess: Boolean, currentScale: Double): ItemStack {
-        if (!hasAccess)
-            return cachedItem.noPermItem.clone()
+    private fun selectSizeItem(
+        cachedItem: CachedSizeItem,
+        hasAccess: Boolean,
+        currentScale: Double,
+    ): ItemStack {
+        if (!hasAccess) return cachedItem.noPermItem.clone()
 
-        if (currentScale == cachedItem.scale)
-            return cachedItem.selectedItem.clone()
+        if (currentScale == cachedItem.scale) return cachedItem.selectedItem.clone()
 
         return cachedItem.availableItem.clone()
     }

@@ -7,5 +7,5 @@ data class CachedActionItem(
     val slot: Int,
     val action: MenuAction,
     val targetPage: Int,
-    val item: ItemStack
+    val item: ItemStack,
 )

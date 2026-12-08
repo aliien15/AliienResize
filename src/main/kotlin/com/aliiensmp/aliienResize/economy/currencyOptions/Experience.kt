@@ -1,12 +1,13 @@
 package com.aliiensmp.aliienResize.economy.currencyOptions
 
 import com.aliiensmp.aliienResize.economy.CurrencyProvider
-import org.bukkit.entity.Player
 import kotlin.math.ceil
+import org.bukkit.entity.Player
 
 class Experience(override val suffix: String) : CurrencyProvider {
 
-    override val isValid: Boolean get() = true
+    override val isValid: Boolean
+        get() = true
 
     private fun getRequiredLevels(amount: Double): Int {
         return maxOf(0, ceil(amount).toInt())

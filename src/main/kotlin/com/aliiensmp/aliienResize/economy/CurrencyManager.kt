@@ -2,8 +2,8 @@ package com.aliiensmp.aliienResize.economy
 
 import com.aliiensmp.aliienResize.AliienResize
 import com.aliiensmp.aliienResize.economy.currencyOptions.*
-import org.bukkit.Bukkit
 import java.util.Locale
+import org.bukkit.Bukkit
 
 class CurrencyManager(private val plugin: AliienResize) {
 
@@ -22,7 +22,7 @@ class CurrencyManager(private val plugin: AliienResize) {
             DEFAULT_CURRENCY,
             "Vault Economy",
             { Vault(plugin, getConfiguredSuffix("hooks.vault.suffix", "$")) },
-            "Vault Economy enabled in config, but no economy provider (like Essentials) was found!"
+            "Vault Economy enabled in config, but no economy provider (like Essentials) was found!",
         )
 
         registerStandaloneCurrency(
@@ -30,7 +30,7 @@ class CurrencyManager(private val plugin: AliienResize) {
             "PLAYERPOINTS",
             "PlayerPoints",
             { PlayerPoint(getConfiguredSuffix("hooks.player-points.suffix", "Points")) },
-            "PlayerPoints enabled in config, but plugin not found!"
+            "PlayerPoints enabled in config, but plugin not found!",
         )
 
         registerStandaloneCurrency(
@@ -38,11 +38,14 @@ class CurrencyManager(private val plugin: AliienResize) {
             "AXQUESTBOARD",
             "AxQuestBoard",
             { AxQuestBoard(getConfiguredSuffix("hooks.ax-quest-board.suffix", "Quest Points")) },
-            "AxQuestBoard enabled in config, but plugin not found!"
+            "AxQuestBoard enabled in config, but plugin not found!",
         )
 
         if (isEnabled("hooks.experience.enabled")) {
-            registerCurrency("EXPERIENCE", Experience(getConfiguredSuffix("hooks.experience.suffix", "Experience")))
+            registerCurrency(
+                "EXPERIENCE",
+                Experience(getConfiguredSuffix("hooks.experience.suffix", "Experience")),
+            )
             plugin.logger.info("Experience currency enabled!")
         }
 
@@ -54,7 +57,7 @@ class CurrencyManager(private val plugin: AliienResize) {
             null,
             ::UltraEconomies,
             "UltraEconomy",
-            "is in settings.yml but doesn't exist in UltraEconomy!"
+            "is in settings.yml but doesn't exist in UltraEconomy!",
         )
 
         registerNamedCurrencies(
@@ -65,7 +68,7 @@ class CurrencyManager(private val plugin: AliienResize) {
             null,
             ::ExcellentEconomy,
             "ExcellentEconomy",
-            "is in settings.yml but doesn't exist in ExcellentEconomy!"
+            "is in settings.yml but doesn't exist in ExcellentEconomy!",
         )
 
         registerNamedCurrencies(
@@ -76,7 +79,7 @@ class CurrencyManager(private val plugin: AliienResize) {
             "ECOBITS",
             ::EcoBits,
             "EcoBits",
-            "is in settings.yml but doesn't exist in EcoBits!"
+            "is in settings.yml but doesn't exist in EcoBits!",
         )
 
         registerStandaloneCurrency(
@@ -84,7 +87,7 @@ class CurrencyManager(private val plugin: AliienResize) {
             "ROYALEECONOMY",
             "RoyaleEco",
             { RoyaleEco(getConfiguredSuffix("hooks.royale-economy.suffix", "RoyaleEco")) },
-            "RoyaleEco enabled in config, but plugin not found!"
+            "RoyaleEco enabled in config, but plugin not found!",
         )
 
         registerNamedCurrencies(
@@ -95,7 +98,7 @@ class CurrencyManager(private val plugin: AliienResize) {
             null,
             ::RedisEconomy,
             "RedisEconomy",
-            "is in settings.yml but doesn't exist in the plugin!"
+            "is in settings.yml but doesn't exist in the plugin!",
         )
 
         registerCustomCurrencies()
@@ -106,7 +109,9 @@ class CurrencyManager(private val plugin: AliienResize) {
 
         val normalizedIdentifier = normalizeIdentifier(identifier)
 
-        activeCurrencies[normalizedIdentifier]?.let { return it }
+        activeCurrencies[normalizedIdentifier]?.let {
+            return it
+        }
 
         if (normalizedIdentifier.startsWith("ECOBITS_")) {
             return activeCurrencies[normalizedIdentifier.replace("ECOBITS_", "ECOBITS")]
@@ -118,7 +123,9 @@ class CurrencyManager(private val plugin: AliienResize) {
     fun getSuffix(identifier: String?): String {
         if (identifier.isNullOrBlank()) return ""
 
-        getCurrency(identifier)?.let { return it.suffix }
+        getCurrency(identifier)?.let {
+            return it.suffix
+        }
 
         return when (val normalizedIdentifier = normalizeIdentifier(identifier)) {
             DEFAULT_CURRENCY -> getConfiguredSuffix("hooks.vault.suffix", "$")
@@ -135,7 +142,7 @@ class CurrencyManager(private val plugin: AliienResize) {
         identifier: String,
         successDisplayName: String,
         providerSupplier: () -> CurrencyProvider,
-        invalidMessage: String
+        invalidMessage: String,
     ) {
         if (!isEnabled(enabledPath)) return
 
@@ -157,7 +164,7 @@ class CurrencyManager(private val plugin: AliienResize) {
         legacyIdentifierPrefix: String?,
         providerFactory: (String, String) -> CurrencyProvider,
         serviceName: String,
-        invalidCurrencySuffix: String
+        invalidCurrencySuffix: String,
     ) {
         if (!isEnabled(enabledPath)) return
 
@@ -176,15 +183,21 @@ class CurrencyManager(private val plugin: AliienResize) {
             val provider = providerFactory(configuredCurrency, suffix)
 
             if (!provider.isValid) {
-                plugin.logger.warning("$serviceName currency '$configuredCurrency' $invalidCurrencySuffix")
+                plugin.logger.warning(
+                    "$serviceName currency '$configuredCurrency' $invalidCurrencySuffix"
+                )
                 continue
             }
 
             registerCurrency("$identifierPrefix$configuredCurrency", provider)
 
-            legacyIdentifierPrefix?.let { registerCurrencyAlias("$it$configuredCurrency", provider) }
+            legacyIdentifierPrefix?.let {
+                registerCurrencyAlias("$it$configuredCurrency", provider)
+            }
 
-            plugin.logger.info("Successfully hooked into $serviceName currency: $configuredCurrency")
+            plugin.logger.info(
+                "Successfully hooked into $serviceName currency: $configuredCurrency"
+            )
         }
     }
 
@@ -192,7 +205,9 @@ class CurrencyManager(private val plugin: AliienResize) {
         if (!isEnabled("hooks.custom-economy.enabled")) return
 
         if (!isPluginEnabled("PlaceholderAPI")) {
-            plugin.logger.warning("Custom economies are enabled, but PlaceholderAPI is not installed!")
+            plugin.logger.warning(
+                "Custom economies are enabled, but PlaceholderAPI is not installed!"
+            )
             return
         }
 
@@ -204,7 +219,9 @@ class CurrencyManager(private val plugin: AliienResize) {
             val suffix = customSection.getString("$customId.suffix", customId) ?: customId
 
             if (placeholder.isNullOrBlank() || command.isNullOrBlank()) {
-                plugin.logger.warning("Custom currency '$customId' is missing its placeholder or command!")
+                plugin.logger.warning(
+                    "Custom currency '$customId' is missing its placeholder or command!"
+                )
                 continue
             }
 
@@ -219,7 +236,9 @@ class CurrencyManager(private val plugin: AliienResize) {
         val previous = activeCurrencies.put(normalizedIdentifier, provider)
 
         if (previous != null && previous != provider) {
-            plugin.logger.warning("Currency identifier '$normalizedIdentifier' was already registered and has been replaced.")
+            plugin.logger.warning(
+                "Currency identifier '$normalizedIdentifier' was already registered and has been replaced."
+            )
         }
     }
 
@@ -229,9 +248,11 @@ class CurrencyManager(private val plugin: AliienResize) {
 
     private fun isEnabled(path: String) = settings.getBoolean(path, false)
 
-    private fun getConfiguredSuffix(path: String, fallback: String) = settings.getString(path, fallback) ?: fallback
+    private fun getConfiguredSuffix(path: String, fallback: String) =
+        settings.getString(path, fallback) ?: fallback
 
-    private fun isPluginEnabled(pluginName: String) = Bukkit.getPluginManager().getPlugin(pluginName) != null
+    private fun isPluginEnabled(pluginName: String) =
+        Bukkit.getPluginManager().getPlugin(pluginName) != null
 
     private fun normalizeIdentifier(identifier: String) = identifier.uppercase(Locale.ROOT)
 
@@ -252,6 +273,8 @@ class CurrencyManager(private val plugin: AliienResize) {
     private fun configuredCurrencyName(identifier: String, normalizedIdentifier: String): String? {
         val prefixes = arrayOf("ULTRAECONOMY_", "EXCELLENTECONOMY_", "ECOBITS_", "REDISECONOMY_")
 
-        return prefixes.firstOrNull { normalizedIdentifier.startsWith(it) }?.let { identifier.substring(it.length) }
+        return prefixes
+            .firstOrNull { normalizedIdentifier.startsWith(it) }
+            ?.let { identifier.substring(it.length) }
     }
 }

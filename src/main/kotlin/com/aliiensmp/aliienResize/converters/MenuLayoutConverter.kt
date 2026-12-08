@@ -10,8 +10,8 @@ import java.util.logging.Level
 
 class MenuLayoutConverter(
     private val mainMenuFile: YamlDocument,
-    private val sizesFile: YamlDocument
-    ) {
+    private val sizesFile: YamlDocument,
+) {
 
     companion object {
         const val SIZE_SLOTS_PATH = "menu-settings.sizes-slots"
@@ -72,15 +72,14 @@ class MenuLayoutConverter(
     }
 
     private fun hasLegacySizeSlots(sizesSection: Section): Boolean {
-        return sizesSection.getRoutesAsStrings(false)
-            .any { sizeId -> sizesFile.contains("sizes.$sizeId.gui.slot") }
+        return sizesSection.getRoutesAsStrings(false).any { sizeId ->
+            sizesFile.contains("sizes.$sizeId.gui.slot")
+        }
     }
 
     private fun hasUserConfiguredSizeSlots(): Boolean {
         val sizeSlots = mainMenuFile.getIntList(SIZE_SLOTS_PATH)
-        return sizeSlots != null
-                && sizeSlots.any { isValidSlot(it) }
-                && sizeSlots != DEFAULT_SLOTS
+        return sizeSlots != null && sizeSlots.any { isValidSlot(it) } && sizeSlots != DEFAULT_SLOTS
     }
 
     private fun isValidSlot(slot: Int): Boolean {

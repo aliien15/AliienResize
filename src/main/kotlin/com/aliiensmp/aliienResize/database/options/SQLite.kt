@@ -9,7 +9,8 @@ import java.util.concurrent.CompletableFuture
 class SQLite : DatabaseProvider {
 
     override fun init(): CompletableFuture<Boolean> {
-        val query = "CREATE TABLE IF NOT EXISTS player_scales(" +
+        val query =
+            "CREATE TABLE IF NOT EXISTS player_scales(" +
                 "player_uuid VARCHAR(36) NOT NULL," +
                 "scale_value DOUBLE NOT NULL," +
                 "PRIMARY KEY (player_uuid)" +
@@ -27,12 +28,17 @@ class SQLite : DatabaseProvider {
     override fun loadScale(playerUuid: UUID): CompletableFuture<Double?> {
         val query = "SELECT scale_value FROM player_scales WHERE player_uuid = ?;"
 
-        return AliienCore.getDatabase().queryAsync(query, { rs ->
-            try {
-                if (rs.next()) rs.getDouble("scale_value") else null
-            } catch (_: SQLException) {
-                null
-            }
-        }, playerUuid.toString())
+        return AliienCore.getDatabase()
+            .queryAsync(
+                query,
+                { rs ->
+                    try {
+                        if (rs.next()) rs.getDouble("scale_value") else null
+                    } catch (_: SQLException) {
+                        null
+                    }
+                },
+                playerUuid.toString(),
+            )
     }
 }

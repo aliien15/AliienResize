@@ -70,9 +70,22 @@ class PlayerCommands(plugin: AliienResize) : AbstractResizeCommand(plugin) {
     @Subcommand("scale")
     @CommandPermission("aliien.resize.scale")
     fun onScale(player: Player, newScale: Double) {
-        if ((newScale < Settings.SCALE_MIN || newScale > Settings.SCALE_MAX) && !player.hasPermission("aliien.resize.bypass.scale-limits")) {
-            DebugUtils.send("Player ${player.name} could not resize themselves using the scale command due to the size being off of the limits set in settings.yml")
-            MessageUtils.send(player, Messages.PREFIX, Messages.SCALE_NOT_IN_LIMITS, "%min%", String.format("%.1f", Settings.SCALE_MIN), "%max%", String.format("%.1f", Settings.SCALE_MAX))
+        if (
+            (newScale < Settings.SCALE_MIN || newScale > Settings.SCALE_MAX) &&
+                !player.hasPermission("aliien.resize.bypass.scale-limits")
+        ) {
+            DebugUtils.send(
+                "Player ${player.name} could not resize themselves using the scale command due to the size being off of the limits set in settings.yml"
+            )
+            MessageUtils.send(
+                player,
+                Messages.PREFIX,
+                Messages.SCALE_NOT_IN_LIMITS,
+                "%min%",
+                String.format("%.1f", Settings.SCALE_MIN),
+                "%max%",
+                String.format("%.1f", Settings.SCALE_MAX),
+            )
             Settings.ERROR_SOUND?.play(player, Settings.SOUNDS_ENABLED)
             return
         }

@@ -16,17 +16,20 @@ class WorldListener(private val plugin: AliienResize) : Listener {
         val player = event.player
         val currentWorld = player.world.name
 
-        val isBlacklisted = Settings.BLACKLISTED_WORLDS.any {
-            it.equals(currentWorld, ignoreCase = true)
-        }
+        val isBlacklisted =
+            Settings.BLACKLISTED_WORLDS.any { it.equals(currentWorld, ignoreCase = true) }
 
-        DebugUtils.send("Player ${player.name} changed world to $currentWorld. Blacklisted: $isBlacklisted")
+        DebugUtils.send(
+            "Player ${player.name} changed world to $currentWorld. Blacklisted: $isBlacklisted"
+        )
 
         if (!isBlacklisted || player.hasPermission("aliien.resize.bypass.worldblacklist")) {
             return
         }
 
-        DebugUtils.send("Player ${player.name} entered blacklisted world $currentWorld without bypass. Forcing scale reset.")
+        DebugUtils.send(
+            "Player ${player.name} entered blacklisted world $currentWorld without bypass. Forcing scale reset."
+        )
         plugin.playerDataService.resetScale(player)
 
         MessageUtils.send(player, Messages.PREFIX, Messages.CHANGE_TO_BLACKLISTED_WORLD)

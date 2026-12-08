@@ -4,14 +4,10 @@ import org.bukkit.entity.Player
 
 interface CurrencyProvider {
 
-    /**
-     * @return `true` if the economy plugin is enabled, `false` otherwise
-     */
+    /** @return `true` if the economy plugin is enabled, `false` otherwise */
     val isValid: Boolean
 
-    /**
-     * @return the suffix used to display prices in names/lores
-     */
+    /** @return the suffix used to display prices in names/lores */
     val suffix: String
 
     /**

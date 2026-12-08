@@ -9,38 +9,27 @@ import java.util.Locale
 
 object Settings {
 
-    @Key("debug-mode")
-    var DEBUG_MODE = false
+    @Key("debug-mode") var DEBUG_MODE = false
 
-    @Key("check-for-updates")
-    var CHECK_FOR_UPDATES = true
+    @Key("check-for-updates") var CHECK_FOR_UPDATES = true
 
-    @Key("hooks.placeholder-api.enabled")
-    var HOOK_PAPI = true
+    @Key("hooks.placeholder-api.enabled") var HOOK_PAPI = true
 
-    @Key("sounds.enabled")
-    var SOUNDS_ENABLED = true
+    @Key("sounds.enabled") var SOUNDS_ENABLED = true
 
-    @Key("sounds.click")
-    private var RAW_SOUND_CLICK = "UI_BUTTON_CLICK:1.0:1.0"
+    @Key("sounds.click") private var RAW_SOUND_CLICK = "UI_BUTTON_CLICK:1.0:1.0"
 
-    @Key("sounds.success")
-    private var RAW_SOUND_SUCCESS = "ENTITY_PLAYER_LEVELUP:1.0:1.0"
+    @Key("sounds.success") private var RAW_SOUND_SUCCESS = "ENTITY_PLAYER_LEVELUP:1.0:1.0"
 
-    @Key("sounds.error")
-    private var RAW_SOUND_ERROR = "ENTITY_VILLAGER_NO:1.0:1.0"
+    @Key("sounds.error") private var RAW_SOUND_ERROR = "ENTITY_VILLAGER_NO:1.0:1.0"
 
-    @Key("sounds.clear")
-    private var RAW_SOUND_CLEAR = "ENTITY_EXPERIENCE_ORB_PICKUP:1.0:0.5"
+    @Key("sounds.clear") private var RAW_SOUND_CLEAR = "ENTITY_EXPERIENCE_ORB_PICKUP:1.0:0.5"
 
-    @Key("purchase-logging.enabled")
-    var LOGGING_ENABLED = true
+    @Key("purchase-logging.enabled") var LOGGING_ENABLED = true
 
-    @Key("purchase-logging.file-name")
-    var LOGGING_FILE = "logs.txt"
+    @Key("purchase-logging.file-name") var LOGGING_FILE = "logs.txt"
 
-    @Key("confirmation-menu.enabled")
-    var CONFIRMATION_MENU_ENABLED = true
+    @Key("confirmation-menu.enabled") var CONFIRMATION_MENU_ENABLED = true
 
     var SCALE_MIN = 0.5
 
@@ -72,7 +61,8 @@ object Settings {
                 val balancePlaceholder = section.getString("$currencyId.balance-placeholder", "")
                 val withdrawCommand = section.getString("$currencyId.withdraw-command", "")
 
-                CUSTOM_CURRENCIES[currencyId.lowercase(Locale.ROOT)] = CustomCurrency(balancePlaceholder, withdrawCommand)
+                CUSTOM_CURRENCIES[currencyId.lowercase(Locale.ROOT)] =
+                    CustomCurrency(balancePlaceholder, withdrawCommand)
             }
         }
 

@@ -10,7 +10,7 @@ import org.bukkit.event.player.PlayerQuitEvent
 
 class PlayerConnectionListener(
     private val plugin: AliienResize,
-    private val dataService: PlayerDataService
+    private val dataService: PlayerDataService,
 ) : Listener {
 
     @EventHandler

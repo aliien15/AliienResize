@@ -5,17 +5,16 @@ import com.aliiensmp.aliienResize.menus.confirmation.ConfirmationMenuAction
 import com.aliiensmp.core.config.Key
 import com.aliiensmp.core.lib.boostedyaml.YamlDocument
 import com.aliiensmp.core.lib.boostedyaml.block.implementation.Section
+import java.util.Locale
 import org.bukkit.Material
 import org.bukkit.inventory.ItemFlag
-import java.util.Locale
 
 object Confirmation {
 
     @Key("menu-settings.title")
     var CONFIRMATION_MENU_TITLE: String = "<dark_gray>Confirm Purchase?</dark_gray>"
 
-    @Key("menu-settings.display-slots")
-    var CONFIRMATION_MENU_DISPLAY_SLOTS: List<Int> = listOf(13)
+    @Key("menu-settings.display-slots") var CONFIRMATION_MENU_DISPLAY_SLOTS: List<Int> = listOf(13)
 
     var CONFIRMATION_MENU_ROWS: Int = 3
         private set
@@ -29,7 +28,7 @@ object Confirmation {
         val lore: List<String>,
         val slots: List<Int>,
         val modelData: Int,
-        val flags: Array<ItemFlag>
+        val flags: Array<ItemFlag>,
     ) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -76,19 +75,29 @@ object Confirmation {
         val actionStr = sec.getString("action", "NONE").uppercase(Locale.ROOT)
 
         // Parse action
-        val action = runCatching { ConfirmationMenuAction.valueOf(actionStr) }.getOrElse {
-            plugin.logger.warning("Invalid action in confirmation-menu.yml for item '$key'. Defaulting to NONE.")
-            ConfirmationMenuAction.NONE
-        }
+        val action =
+            runCatching { ConfirmationMenuAction.valueOf(actionStr) }
+                .getOrElse {
+                    plugin.logger.warning(
+                        "Invalid action in confirmation-menu.yml for item '$key'. Defaulting to NONE."
+                    )
+                    ConfirmationMenuAction.NONE
+                }
 
         // Checks the string for materials, attempts a match falling back to STONE if invalid
         val matStr = sec.getString("material", "")
-        val mat = matStr.takeIf { it.isNotBlank() }?.let { Material.matchMaterial(it.uppercase(Locale.ROOT)) } ?: Material.STONE
+        val mat =
+            matStr
+                .takeIf { it.isNotBlank() }
+                ?.let { Material.matchMaterial(it.uppercase(Locale.ROOT)) } ?: Material.STONE
 
         // Map string flags directly to ItemFlags
-        val flags = sec.getStringList("item-flags")?.mapNotNull { flag ->
-            runCatching { ItemFlag.valueOf(flag.uppercase(Locale.ROOT)) }.getOrNull()
-        }?.toTypedArray() ?: emptyArray()
+        val flags =
+            sec.getStringList("item-flags")
+                ?.mapNotNull { flag ->
+                    runCatching { ItemFlag.valueOf(flag.uppercase(Locale.ROOT)) }.getOrNull()
+                }
+                ?.toTypedArray() ?: emptyArray()
 
         return ButtonData(
             action = action,
@@ -97,7 +106,7 @@ object Confirmation {
             lore = sec.getStringList("lore") ?: emptyList(),
             slots = sec.getIntList("slots") ?: emptyList(),
             modelData = sec.getInt("model-data", 0),
-            flags = flags
+            flags = flags,
         )
     }
 }

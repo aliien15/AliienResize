@@ -1,13 +1,17 @@
 package com.aliiensmp.aliienResize.data
 
 import com.aliiensmp.core.utils.DebugUtils
+import java.util.UUID
 import org.bukkit.attribute.Attribute
 import org.bukkit.entity.Player
-import java.util.UUID
 
 class PlayerData(val uuid: UUID, var scale: Double = 1.0) {
 
-    fun applyScaleOnEntityThread(player: Player, newScale: Double, onSuccess: (() -> Unit)? = null) {
+    fun applyScaleOnEntityThread(
+        player: Player,
+        newScale: Double,
+        onSuccess: (() -> Unit)? = null,
+    ) {
         DebugUtils.send("Updating internal scale to $newScale for UUID: $uuid")
         scale = newScale
 

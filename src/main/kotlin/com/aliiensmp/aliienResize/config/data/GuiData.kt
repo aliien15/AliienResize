@@ -8,5 +8,5 @@ data class GuiData(
     val lore: List<String>,
     val loreWithoutPerm: List<String>,
     val modelData: Int,
-    val itemFlags: List<ItemFlag>
+    val itemFlags: List<ItemFlag>,
 )

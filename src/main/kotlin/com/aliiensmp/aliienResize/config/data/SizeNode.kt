@@ -5,5 +5,5 @@ data class SizeNode(
     val scale: Double,
     val permission: String,
     val gui: GuiData,
-    val price: PriceData
+    val price: PriceData,
 )

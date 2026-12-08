@@ -8,5 +8,5 @@ data class CachedSizeItem(
     val scale: Double,
     val availableItem: ItemStack,
     val selectedItem: ItemStack,
-    val noPermItem: ItemStack
+    val noPermItem: ItemStack,
 )

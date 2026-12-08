@@ -5,11 +5,13 @@ import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import su.nightexpress.excellenteconomy.api.ExcellentEconomyAPI
 
-class ExcellentEconomy(private val currencyName: String, override val suffix: String) : CurrencyProvider {
+class ExcellentEconomy(private val currencyName: String, override val suffix: String) :
+    CurrencyProvider {
 
-    private val api: ExcellentEconomyAPI? = if (Bukkit.getPluginManager().getPlugin("ExcellentEconomy") != null) {
-        Bukkit.getServicesManager().getRegistration(ExcellentEconomyAPI::class.java)?.provider
-    } else null
+    private val api: ExcellentEconomyAPI? =
+        if (Bukkit.getPluginManager().getPlugin("ExcellentEconomy") != null) {
+            Bukkit.getServicesManager().getRegistration(ExcellentEconomyAPI::class.java)?.provider
+        } else null
 
     override val isValid: Boolean
         get() = api?.hasCurrency(currencyName) == true

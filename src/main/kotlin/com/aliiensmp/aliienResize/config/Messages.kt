@@ -7,8 +7,7 @@ object Messages {
     @Key("messages.prefix")
     var PREFIX: String = "<green><bold>RESIZE</bold></green> <dark_gray>»</dark_gray> "
 
-    @Key("messages.resize.success")
-    var RESIZE_SUCCESS: String = "&aYou have successfully resized!"
+    @Key("messages.resize.success") var RESIZE_SUCCESS: String = "&aYou have successfully resized!"
 
     @Key("messages.resize.default")
     var RESIZE_DEFAULT: String = "&aYour size has been set back to default!"
@@ -16,32 +15,32 @@ object Messages {
     @Key("messages.resize.fail")
     var RESIZE_FAIL: String = "&cThere is not enough space around you to resize!"
 
-    @Key("messages.resize.null-id")
-    var NULL_ID: String = "&cThat size ID does not exist!"
+    @Key("messages.resize.null-id") var NULL_ID: String = "&cThat size ID does not exist!"
 
-    @Key("messages.reload.reloading")
-    var RELOADING: String = "&eReloading configurations..."
+    @Key("messages.reload.reloading") var RELOADING: String = "&eReloading configurations..."
 
     @Key("messages.reload.success")
     var RELOAD_SUCCESS: String = "&aAliienResize has been successfully reloaded!"
 
     @Key("messages.reload.fail")
-    var RELOAD_FAIL: String = "&cThere was an internal error while trying to reload com.aliiensmp.aliienResize.AliienResize!"
+    var RELOAD_FAIL: String =
+        "&cThere was an internal error while trying to reload com.aliiensmp.aliienResize.AliienResize!"
 
     @Key("messages.purchase.success")
     var PURCHASE_SUCCESS: String = "&aYou have successfully purchased this size for %price%$!"
 
     @Key("messages.purchase.currency-unavailable")
-    var PURCHASE_UNAVAILABLE: String = "&cThis currency is currently unavailable (this might be a misconfiguration bug)"
+    var PURCHASE_UNAVAILABLE: String =
+        "&cThis currency is currently unavailable (this might be a misconfiguration bug)"
 
     @Key("messages.purchase.fail")
     var PURCHASE_FAIL: String = "&cYou do not have enough money to buy this size! &8(%price%)"
 
-    @Key("messages.no-permission")
-    var NO_PERM: String = "&cYou do not have permission to do this!"
+    @Key("messages.no-permission") var NO_PERM: String = "&cYou do not have permission to do this!"
 
     @Key("messages.updates.new-version")
-    var NEW_VERSION: String = "<green>A new com.aliiensmp.aliienResize.AliienResize version is now available!"
+    var NEW_VERSION: String =
+        "<green>A new com.aliiensmp.aliienResize.AliienResize version is now available!"
 
     @Key("messages.force-set.player")
     var FORCE_SET_PLAYER: String = "&aYour size was updated by an admin!"
@@ -65,7 +64,8 @@ object Messages {
     var FORCE_SET_FAIL: String = "&cNot enough space for %player% to resize!"
 
     @Key("messages.blacklisted-world.world-change")
-    var CHANGE_TO_BLACKLISTED_WORLD: String = "&cYou have entered a blacklisted world, so your size has bene set back to 1.0x"
+    var CHANGE_TO_BLACKLISTED_WORLD: String =
+        "&cYou have entered a blacklisted world, so your size has bene set back to 1.0x"
 
     @Key("messages.blacklisted-world.in-blacklisted-world")
     var IN_BLACKLISTED_WORLD: String = "&cYou cannot resize yourself here!"
@@ -77,14 +77,17 @@ object Messages {
     var DEBUG_TOGGLED_OFF: String = "&aYou have successfully toggled debug mode off!"
 
     @Key("messages.scale.not-in-limits")
-    var SCALE_NOT_IN_LIMITS: String = "&cThe size you are trying to pick has to be between %min% and %max%!"
+    var SCALE_NOT_IN_LIMITS: String =
+        "&cThe size you are trying to pick has to be between %min% and %max%!"
 
     @Key("messages.clearconfig.success")
     var CLEARCONFIG_SUCCESS: String = "&aConfig has been successfully cleared!"
 
     @Key("messages.clearconfig.success")
-    var CLEARCONFIG_NEEDS_CONVERSION: String = "&cYour config cannot be cleared, as it needs to be converted first (this is usually done when plugins are booting up, if you fail to get this done please contact the official support)"
+    var CLEARCONFIG_NEEDS_CONVERSION: String =
+        "&cYour config cannot be cleared, as it needs to be converted first (this is usually done when plugins are booting up, if you fail to get this done please contact the official support)"
 
     @Key("messages.clearconfig.fail")
-    var CLEARCONFIG_FAIL: String = "&cFailed to convert config (there is either nothing to be cleared or there was an error in console)"
+    var CLEARCONFIG_FAIL: String =
+        "&cFailed to convert config (there is either nothing to be cleared or there was an error in console)"
 }

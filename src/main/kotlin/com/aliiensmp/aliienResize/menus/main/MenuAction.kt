@@ -5,5 +5,5 @@ enum class MenuAction {
     CLEAR,
     NEXT_PAGE,
     PREVIOUS_PAGE,
-    FILTER
+    FILTER,
 }

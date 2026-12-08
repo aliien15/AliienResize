@@ -1,10 +1,10 @@
 package com.aliiensmp.aliienResize.economy.currencyOptions
 
 import com.aliiensmp.aliienResize.economy.CurrencyProvider
+import kotlin.math.ceil
 import org.black_ixx.playerpoints.PlayerPoints
 import org.black_ixx.playerpoints.PlayerPointsAPI
 import org.bukkit.entity.Player
-import kotlin.math.ceil
 
 class PlayerPoint(override val suffix: String) : CurrencyProvider {
 

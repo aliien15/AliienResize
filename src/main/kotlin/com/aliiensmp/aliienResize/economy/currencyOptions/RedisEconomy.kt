@@ -6,11 +6,13 @@ import dev.unnm3d.rediseconomy.currency.Currency
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 
-class RedisEconomy(private val currencyName: String, override val suffix: String) : CurrencyProvider {
+class RedisEconomy(private val currencyName: String, override val suffix: String) :
+    CurrencyProvider {
 
-    private val currency: Currency? = if (Bukkit.getPluginManager().getPlugin("RedisEconomy") != null) {
-        RedisEconomyAPI.getAPI()?.getCurrencyByName(currencyName)
-    } else null
+    private val currency: Currency? =
+        if (Bukkit.getPluginManager().getPlugin("RedisEconomy") != null) {
+            RedisEconomyAPI.getAPI()?.getCurrencyByName(currencyName)
+        } else null
 
     override val isValid: Boolean
         get() = currency != null

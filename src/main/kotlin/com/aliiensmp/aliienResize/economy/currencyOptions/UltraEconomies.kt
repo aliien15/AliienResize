@@ -6,7 +6,8 @@ import me.TechsCode.UltraEconomy.objects.Account
 import me.TechsCode.UltraEconomy.objects.Currency
 import org.bukkit.entity.Player
 
-class UltraEconomies(private val currencyName: String, override val suffix: String) : CurrencyProvider {
+class UltraEconomies(private val currencyName: String, override val suffix: String) :
+    CurrencyProvider {
 
     private val ueCurrency: Currency?
         get() = UltraEconomy.getAPI()?.currencies?.name(currencyName)?.orElse(null)
