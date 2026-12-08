@@ -39,3 +39,9 @@ repos:
         pass_filenames: false
         require_serial: true
         stages: [pre-push, manual]
+
+  - repo: https://github.com/macisamuele/language-formatters-pre-commit-hooks
+    rev: v2.16.0
+    hooks:
+      - id: pretty-format-kotlin
+        args: [ --autofix, --ktfmt, --ktfmt-style=kotlinlang ]
