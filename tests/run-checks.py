@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and inspect the deployable JAR; shared by CI and the pre-push hook."""
+"""Build and inspect the deployable JAR; shared by pull request CI and manual verification."""
 import argparse
 from pathlib import Path
 import re
