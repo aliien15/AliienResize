@@ -1,9 +1,11 @@
 """Offline regression tests for version coverage and CI failure detection."""
 
+import io
 import json
 import tempfile
 import unittest
 import zipfile
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -97,7 +99,7 @@ class MatrixTests(unittest.TestCase):
 
 
 class RunnerTests(unittest.TestCase):
-    def simulate(self, result, returncode=0):
+    def simulate(self, result, returncode=0, console=""):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             plugin = root / "probe.jar"
@@ -109,6 +111,7 @@ class RunnerTests(unittest.TestCase):
             process.poll.return_value = returncode
 
             def start(*args, **kwargs):
+                kwargs["stdout"].write(console)
                 if result is not None:
                     output = directory / "plugins/AliienResizeCompatibility/result.json"
                     output.parent.mkdir()
@@ -129,7 +132,34 @@ class RunnerTests(unittest.TestCase):
                 )
 
     def test_accepts_completed_probe_on_expected_runtime(self):
-        self.simulate({"success": True, "minecraft": "26.3", "folia": False})
+        with redirect_stderr(io.StringIO()) as errors:
+            self.simulate(
+                {"success": True, "minecraft": "26.3", "folia": False},
+                console="Server started",
+            )
+        self.assertEqual(errors.getvalue(), "")
+
+    def test_failed_probe_shows_exception_even_after_long_shutdown(self):
+        console = (
+            "[ERROR] [AliienResizeCompatibility] Compatibility probe failed\n"
+            "java.util.concurrent.CompletionException: Save failed\n"
+            "    at probe.ResizeProbe.onEnable(ResizeProbe.kt:35)\n"
+            "Caused by: java.sql.SQLException: database is locked\n"
+        ) + "Saving chunks\n" * 150
+        with redirect_stderr(io.StringIO()) as errors:
+            with self.assertRaisesRegex(RuntimeError, "Probe failed"):
+                self.simulate({"success": False}, console=console)
+        self.assertIn("Compatibility probe failed", errors.getvalue())
+        self.assertIn("at probe.ResizeProbe.onEnable", errors.getvalue())
+        self.assertIn("Caused by: java.sql.SQLException", errors.getvalue())
+
+    def test_server_crash_without_probe_shows_recent_output(self):
+        console = "Starting server\n" + "Loading world\n" * 150 + "Server crashed"
+        with redirect_stderr(io.StringIO()) as errors:
+            with self.assertRaisesRegex(RuntimeError, "Server exited with status 1"):
+                self.simulate(None, returncode=1, console=console)
+        self.assertIn("Server crashed", errors.getvalue())
+        self.assertNotIn("Starting server", errors.getvalue())
 
     def test_rejects_missing_result_wrong_runtime_wrong_platform_and_nonzero_exit(self):
         for result, code in [
