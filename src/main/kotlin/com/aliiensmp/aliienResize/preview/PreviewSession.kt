@@ -9,4 +9,5 @@ data class PreviewSession(
     val previousLocation: Location,
     val previousGameMode: GameMode,
     val previewScale: Double,
+    val ghost: GhostHandle? = null,
 )

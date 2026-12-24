@@ -11,7 +11,6 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.logging.Level
 import org.bukkit.Bukkit
-import org.bukkit.attribute.Attribute
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -22,31 +21,47 @@ class ResizeProbe : JavaPlugin() {
             try {
                 val resize = server.pluginManager.getPlugin("AliienResize") as AliienResize
                 check(resize.isEnabled)
-                check(Attribute.GENERIC_SCALE.key.key.endsWith("scale"))
                 check(server.commandMap.getCommand("resize") != null)
                 val expectedScale = verifySizes(File(resize.dataFolder, "sizes.yml"))
                 check(Confirmation.CONFIRMATION_MENU_ITEMS.isNotEmpty())
                 check(resize.databaseProvider is SQLite)
-                val id = UUID.randomUUID()
-                resize.playerDataService.getPlayerData(id).scale = expectedScale
-                resize.playerDataService
-                    .savePlayer(id)
-                    .thenCompose { saved ->
-                        check(saved)
-                        resize.databaseProvider.loadScale(id)
+                val world = server.worlds.first()
+                val location =
+                    world.spawnLocation.add(0.5, 1.0, 0.5).apply {
+                        yaw = 90f
+                        pitch = -45f
                     }
-                    .orTimeout(30, TimeUnit.SECONDS)
-                    .whenComplete { scale, error ->
-                        finish(
-                            error
-                                ?: if (scale == expectedScale) null
-                                else IllegalStateException("Expected $expectedScale, loaded $scale")
-                        )
+                server.regionScheduler.run(this, location) {
+                    try {
+                        verifyResizeAndPackets(location, expectedScale)
+                        verifyPersistence(resize, expectedScale)
+                    } catch (failure: Throwable) {
+                        finish(failure)
                     }
+                }
             } catch (failure: Throwable) {
                 finish(failure)
             }
         }
+    }
+
+    private fun verifyPersistence(resize: AliienResize, expectedScale: Double) {
+        val id = UUID.randomUUID()
+        resize.playerDataService.getPlayerData(id).scale = expectedScale
+        resize.playerDataService
+            .savePlayer(id)
+            .thenCompose { saved ->
+                check(saved)
+                resize.databaseProvider.loadScale(id)
+            }
+            .orTimeout(30, TimeUnit.SECONDS)
+            .whenComplete { scale, error ->
+                finish(
+                    error
+                        ?: if (scale == expectedScale) null
+                        else IllegalStateException("Expected $expectedScale, loaded $scale")
+                )
+            }
     }
 
     private fun finish(failure: Throwable?) {
@@ -60,7 +75,7 @@ class ResizeProbe : JavaPlugin() {
             }
         val folder = Files.createDirectories(dataFolder.toPath())
         val result =
-            """{"success":${failure == null},"minecraft":"${Bukkit.getMinecraftVersion()}","folia":$folia}"""
+            """{"success":${failure == null},"minecraft":"${Bukkit.getMinecraftVersion()}","folia":$folia,"resizeAndPackets":${failure == null}}"""
         val temporary = Files.writeString(folder.resolve("result.tmp"), result)
         Files.move(temporary, folder.resolve("result.json"), StandardCopyOption.ATOMIC_MOVE)
     }

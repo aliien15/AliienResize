@@ -12,12 +12,14 @@ import org.bukkit.GameMode
 import org.bukkit.Location
 import org.bukkit.entity.Player
 
-class PreviewService(private val plugin: AliienResize) {
+class PreviewService(
+    private val plugin: AliienResize,
+    private val ghostAdapter: PreviewGhostAdapter = PacketEventsGhostAdapter(),
+) {
     private val playersInPreview = ConcurrentHashMap<UUID, PreviewSession>()
 
-    fun getPlayerPreviewSession(playerUuid: UUID): PreviewSession? {
-        return playersInPreview[playerUuid]
-    }
+    // Mainly for tests
+    fun getPlayerPreviewSession(playerUuid: UUID): PreviewSession? = playersInPreview[playerUuid]
 
     fun enterPreviewMode(player: Player, previewScale: Double) {
         if (!Settings.PREVIEW_ENABLED) {
@@ -64,9 +66,19 @@ class PreviewService(private val plugin: AliienResize) {
                 Settings.PREVIEW_SPAWN_PITCH.toFloat(),
             )
 
+        val ghostLocation =
+            Location(
+                world,
+                Settings.PREVIEW_NPC_X,
+                Settings.PREVIEW_NPC_Y,
+                Settings.PREVIEW_NPC_Z,
+                Settings.PREVIEW_NPC_YAW.toFloat(),
+                Settings.PREVIEW_NPC_PITCH.toFloat(),
+            )
+
         player.teleportAsync(spawnLocation).thenAccept { success ->
             if (!success) {
-                playersInPreview.remove(playerUuid)
+                discardEntry(previewSession)
                 DebugUtils.send(
                     "Teleport to preview room failed for ${player.name}; session rolled back."
                 )
@@ -76,32 +88,74 @@ class PreviewService(private val plugin: AliienResize) {
             player.scheduler.run(
                 plugin,
                 { _ ->
-                    if (!player.isOnline) return@run
+                    if (!player.isOnline) {
+                        discardEntry(previewSession)
+                        return@run
+                    }
+
+                    /*
+                    If leavePreviewMode already removed the session while
+                    teleportAsync was in flight, leave before mutating gamemode or
+                    sending ghost packets to avoid a stale callback flash.
+                    */
+                    if (playersInPreview[playerUuid] !== previewSession) {
+                        DebugUtils.send(
+                            "Skipping ghost spawn for ${player.name}; preview session ended during teleport."
+                        )
+                        return@run
+                    }
+
                     player.gameMode = GameMode.SPECTATOR
+                    val ghostHandle = ghostAdapter.spawnGhost(player, ghostLocation, previewScale)
+
+                    /*
+                    The identity check above is not a lock, so
+                    leavePreviewMode could still have removed the entry between the check
+                    and spawnGhost(). If the entry was removed or replaced, destroy the
+                    just-spawned ghost immediately so its entity ID / tab profile never leak.
+                    */
+                    val spawnedSession = previewSession.copy(ghost = ghostHandle)
+                    val currentSession =
+                        playersInPreview.computeIfPresent(playerUuid) { _, current ->
+                            if (current === previewSession) spawnedSession else current
+                        }
+                    if (currentSession !== spawnedSession) {
+                        ghostAdapter.destroyGhost(player, ghostHandle)
+                        DebugUtils.send(
+                            "Destroyed orphaned preview ghost for ${player.name} after concurrent exit."
+                        )
+                        return@run
+                    }
+
                     MessageUtils.send(player, Messages.PREFIX, Messages.PREVIEW_SUCCESS)
-                    // TODO: spawn the scaled packet NPC using previewSession.previewScale
                 },
                 null,
             )
         }
     }
 
+    private fun discardEntry(session: PreviewSession) {
+        playersInPreview.computeIfPresent(session.playerUuid) { _, current ->
+            if (current === session) null else current
+        }
+    }
+
     fun leavePreviewMode(player: Player, isLeaveEvent: Boolean = false) {
         val playerUuid = player.uniqueId
-        val session = playersInPreview.remove(playerUuid)
-        if (session == null) {
-            if (!isLeaveEvent) {
-                DebugUtils.send(
-                    "Player ${player.name} just tried to leave the preview mode, but they were not in it to begin with."
-                )
-                MessageUtils.send(player, Messages.PREFIX, Messages.PREVIEW_NOT_IN)
-            }
-            return
-        }
+        val session =
+            playersInPreview.remove(playerUuid)
+                ?: run {
+                    if (!isLeaveEvent) {
+                        DebugUtils.send(
+                            "Player ${player.name} just tried to leave the preview mode, but they were not in it to begin with."
+                        )
+                        MessageUtils.send(player, Messages.PREFIX, Messages.PREVIEW_NOT_IN)
+                    }
+                    return
+                }
 
         DebugUtils.send("Removing player ${player.name} from the preview mode.")
-
-        // TODO: destroy the packet NPC here
+        ghostAdapter.destroyGhost(player, session.ghost)
 
         if (isLeaveEvent) {
             // During PlayerQuitEvent, restore immediately so they don't relog in Spectator mode

@@ -2,6 +2,8 @@ package com.aliiensmp.aliienResize
 
 import be.seeseemelk.mockbukkit.MockBukkit
 import com.aliiensmp.aliienResize.config.Settings
+import com.aliiensmp.aliienResize.preview.GhostHandle
+import com.aliiensmp.aliienResize.preview.PreviewGhostAdapter
 import com.aliiensmp.aliienResize.preview.PreviewService
 import com.aliiensmp.core.config.ConfigManager
 import java.util.UUID
@@ -17,15 +19,20 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.any
 import org.mockito.Mockito.clearInvocations
+import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.Mockito.`when`
 
 class PreviewTest : PluginFixture() {
-    private val service = PreviewService(plugin)
+    private val ghostAdapter = mock(PreviewGhostAdapter::class.java)
+    private val service = PreviewService(plugin, ghostAdapter)
+    private val ghost = GhostHandle(-100_000, UUID.randomUUID())
+    private lateinit var ghostLocation: Location
     private val viewer = mock(Player::class.java)
     private val playerId = UUID.randomUUID()
     private lateinit var originalLocation: Location
@@ -44,7 +51,14 @@ class PreviewTest : PluginFixture() {
         settings.set("preview.spawn.z", previewLocation.z)
         settings.set("preview.spawn.yaw", previewLocation.yaw.toDouble())
         settings.set("preview.spawn.pitch", previewLocation.pitch.toDouble())
+        ghostLocation = Location(previewLocation.world, -13.5, 73.0, 27.5, -45f, 20f)
+        settings.set("preview.npc.x", ghostLocation.x)
+        settings.set("preview.npc.y", ghostLocation.y)
+        settings.set("preview.npc.z", ghostLocation.z)
+        settings.set("preview.npc.yaw", ghostLocation.yaw.toDouble())
+        settings.set("preview.npc.pitch", ghostLocation.pitch.toDouble())
         ConfigManager.bindConfig(settings, Settings)
+        `when`(ghostAdapter.spawnGhost(viewer, ghostLocation, 1.75)).thenReturn(ghost)
 
         `when`(viewer.uniqueId).thenReturn(playerId)
         `when`(viewer.name).thenReturn("PreviewViewer")
@@ -61,6 +75,7 @@ class PreviewTest : PluginFixture() {
         service.enterPreviewMode(viewer, 1.75)
         entryTeleport.complete(true)
         verify(viewer).gameMode = GameMode.SPECTATOR
+        assertSame(ghost, service.getPlayerPreviewSession(playerId)?.ghost)
         val returnTeleport = CompletableFuture<Boolean>()
         `when`(viewer.teleportAsync(originalLocation)).thenReturn(returnTeleport)
         clearInvocations(viewer)
@@ -68,7 +83,8 @@ class PreviewTest : PluginFixture() {
         service.leavePreviewMode(viewer, isLeaveEvent = true)
 
         assertNull(service.getPlayerPreviewSession(playerId))
-        val calls = inOrder(viewer)
+        val calls = inOrder(ghostAdapter, viewer)
+        calls.verify(ghostAdapter).destroyGhost(viewer, ghost)
         calls.verify(viewer).gameMode = GameMode.ADVENTURE
         calls.verify(viewer).teleportAsync(originalLocation)
         assertFalse(returnTeleport.isDone)
@@ -82,12 +98,11 @@ class PreviewTest : PluginFixture() {
     }
 
     @Test
-    fun `late entry teleport completion cannot put a disconnected player in spectator mode`() {
+    fun `entry callback cannot spawn after the session is removed even while the viewer is online`() {
         service.enterPreviewMode(viewer, 1.75)
         `when`(viewer.teleportAsync(originalLocation))
             .thenReturn(CompletableFuture.completedFuture(true))
         service.leavePreviewMode(viewer, isLeaveEvent = true)
-        `when`(viewer.isOnline).thenReturn(false)
 
         entryTeleport.complete(true)
 
@@ -95,6 +110,65 @@ class PreviewTest : PluginFixture() {
         verify(viewer).gameMode = GameMode.ADVENTURE
         verify(viewer).teleportAsync(originalLocation)
         verify(viewer, never()).gameMode = GameMode.SPECTATOR
+        verify(ghostAdapter).destroyGhost(viewer, null)
+        verifyNoMoreInteractions(ghostAdapter)
+    }
+
+    @Test
+    fun `offline viewer is discarded when entry finishes before quit cleanup runs`() {
+        service.enterPreviewMode(viewer, 1.75)
+        `when`(viewer.isOnline).thenReturn(false)
+
+        entryTeleport.complete(true)
+
+        assertNull(service.getPlayerPreviewSession(playerId))
+        verify(viewer, never()).gameMode = GameMode.SPECTATOR
+        verifyNoInteractions(ghostAdapter)
+    }
+
+    @Test
+    fun `disconnect during spawn destroys the orphaned ghost`() {
+        `when`(viewer.teleportAsync(originalLocation))
+            .thenReturn(CompletableFuture.completedFuture(true))
+        doAnswer {
+                service.leavePreviewMode(viewer, isLeaveEvent = true)
+                ghost
+            }
+            .`when`(ghostAdapter)
+            .spawnGhost(viewer, ghostLocation, 1.75)
+        service.enterPreviewMode(viewer, 1.75)
+
+        entryTeleport.complete(true)
+
+        assertNull(service.getPlayerPreviewSession(playerId))
+        val calls = inOrder(viewer, ghostAdapter)
+        calls.verify(viewer).gameMode = GameMode.SPECTATOR
+        calls.verify(ghostAdapter).spawnGhost(viewer, ghostLocation, 1.75)
+        calls.verify(ghostAdapter).destroyGhost(viewer, null)
+        calls.verify(viewer).gameMode = GameMode.ADVENTURE
+        calls.verify(viewer).teleportAsync(originalLocation)
+        calls.verify(ghostAdapter).destroyGhost(viewer, ghost)
+    }
+
+    @Test
+    fun `late success or failure cannot affect a replacement session`() {
+        for (success in listOf(true, false)) {
+            val oldTeleport = CompletableFuture<Boolean>()
+            `when`(viewer.teleportAsync(previewLocation)).thenReturn(oldTeleport)
+            `when`(viewer.teleportAsync(originalLocation))
+                .thenReturn(CompletableFuture.completedFuture(true))
+            service.enterPreviewMode(viewer, 1.75)
+            service.leavePreviewMode(viewer, isLeaveEvent = true)
+            `when`(viewer.teleportAsync(previewLocation)).thenReturn(CompletableFuture<Boolean>())
+            service.enterPreviewMode(viewer, 0.75)
+            val replacement = requireNotNull(service.getPlayerPreviewSession(playerId))
+
+            oldTeleport.complete(success)
+
+            assertSame(replacement, service.getPlayerPreviewSession(playerId))
+            verify(viewer, never()).gameMode = GameMode.SPECTATOR
+            service.leavePreviewMode(viewer, isLeaveEvent = true)
+        }
     }
 
     @Test

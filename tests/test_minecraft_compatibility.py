@@ -106,11 +106,17 @@ class RunnerTests(unittest.TestCase):
             with zipfile.ZipFile(plugin, "w") as jar:
                 jar.writestr("settings.yml", "type: NONE")
 
+            packetevents = root / "packetevents.jar"
+            packetevents.write_bytes(b"PacketEvents fixture")
             directory = root / "server"
             process = Mock(returncode=returncode)
             process.poll.return_value = returncode
 
             def start(*args, **kwargs):
+                self.assertEqual(
+                    (directory / "plugins/PacketEvents.jar").read_bytes(),
+                    packetevents.read_bytes(),
+                )
                 kwargs["stdout"].write(console)
                 if result is not None:
                     output = directory / "plugins/AliienResizeCompatibility/result.json"
@@ -126,6 +132,7 @@ class RunnerTests(unittest.TestCase):
                     {"minecraft": "26.3", "project": "paper"},
                     plugin,
                     plugin,
+                    packetevents,
                     directory,
                     "java",
                     1,
@@ -134,10 +141,21 @@ class RunnerTests(unittest.TestCase):
     def test_accepts_completed_probe_on_expected_runtime(self):
         with redirect_stderr(io.StringIO()) as errors:
             self.simulate(
-                {"success": True, "minecraft": "26.3", "folia": False},
+                {"success": True, "resizeAndPackets": True, "minecraft": "26.3", "folia": False},
                 console="Server started",
             )
         self.assertEqual(errors.getvalue(), "")
+
+    def test_rejects_success_without_resize_and_packet_verification(self):
+        for result in [
+            {"success": True, "minecraft": "26.3", "folia": False},
+            {"success": True, "minecraft": "26.3", "folia": False, "resizeAndPackets": False},
+        ]:
+            with (
+                self.subTest(result=result),
+                self.assertRaisesRegex(RuntimeError, "Missing resize and packet verification"),
+            ):
+                self.simulate(result)
 
     def test_failed_probe_shows_exception_even_after_long_shutdown(self):
         console = (
@@ -165,9 +183,9 @@ class RunnerTests(unittest.TestCase):
         for result, code in [
             (None, 0),
             ({"success": False}, 0),
-            ({"success": True, "minecraft": "1.21.1", "folia": False}, 0),
-            ({"success": True, "minecraft": "26.3", "folia": True}, 0),
-            ({"success": True, "minecraft": "26.3", "folia": False}, 1),
+            ({"success": True, "resizeAndPackets": True, "minecraft": "1.21.1", "folia": False}, 0),
+            ({"success": True, "resizeAndPackets": True, "minecraft": "26.3", "folia": True}, 0),
+            ({"success": True, "resizeAndPackets": True, "minecraft": "26.3", "folia": False}, 1),
         ]:
             with (
                 self.subTest(result=result, code=code),
