@@ -39,6 +39,13 @@ messages:
     success: "&aConfig has been successfully cleared!"
     needs-conversion: "&cYour config cannot be cleared, as it needs to be converted first (this is usually done when plugins are booting up, if you fail to get this done please contact the official support)"
     fail: "&cFailed to convert config (there is either nothing to be cleared or there was an error in console)"
+  preview:
+    success: "&aYou have entered the preview mode!"
+    leave: "&aYou have left the preview mode!"
+    already: "&cYou are already in the preview mode!"
+    not-in: "&cYou are not in the preview mode!"
+    disabled: "&cThis feature is disabled!"
+    fail: "&cFailed to enter preview mode, please try again later."
 
 # DO NOT under any circumstance touch this unless you are told to by the official support
-config-version: 3
+config-version: 4

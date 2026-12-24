@@ -35,6 +35,32 @@ object Settings {
 
     var SCALE_MAX = 2.0
 
+    @Key("preview.enabled") var PREVIEW_ENABLED = false
+
+    @Key("preview.npc.x") var PREVIEW_NPC_X = 0.0
+
+    @Key("preview.npc.y") var PREVIEW_NPC_Y = 0.0
+
+    @Key("preview.npc.z") var PREVIEW_NPC_Z = 0.0
+
+    @Key("preview.npc.pitch") var PREVIEW_NPC_PITCH = 0.0
+
+    @Key("preview.npc.yaw") var PREVIEW_NPC_YAW = 0.0
+
+    @Key("preview.npc.world") var PREVIEW_NPC_WORLD = "example"
+
+    @Key("preview.spawn.x") var PREVIEW_SPAWN_X = 0.0
+
+    @Key("preview.spawn.y") var PREVIEW_SPAWN_Y = 0.0
+
+    @Key("preview.spawn.z") var PREVIEW_SPAWN_Z = 0.0
+
+    @Key("preview.spawn.pitch") var PREVIEW_SPAWN_PITCH = 0.0
+
+    @Key("preview.spawn.yaw") var PREVIEW_SPAWN_YAW = 0.0
+
+    @Key("preview.spawn.world") var PREVIEW_SPAWN_WORLD = "example"
+
     val BLACKLISTED_WORLDS = mutableSetOf<String>()
     val CUSTOM_CURRENCIES = mutableMapOf<String, CustomCurrency>()
 

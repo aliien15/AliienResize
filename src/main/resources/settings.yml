@@ -123,5 +123,30 @@ scale:
   min: 0.5
   max: 2.0
 
+# Preview mode: this is used so users can see how certain sizes look
+# before purchasing them or if they are just curious
+preview:
+  enabled: false
+  # Location of the preview NPC that players will see when previewing
+  # You can use the "/resize admin setpreview npc" in-game instead of setting each value
+  # manually here
+  npc:
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    pitch: 0.0
+    yaw: 0.0
+    world: "example"
+  # Location where the player will spawn when entering the preview mode
+  # You can use the "/resize admin setpreview spawn" in-game instead of setting each value
+  # manually here
+  spawn:
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    pitch: 0.0
+    yaw: 0.0
+    world: "example"
+
 # DO NOT under any circumstance touch this unless you are told to by the official support
-config-version: 6
+config-version: 7

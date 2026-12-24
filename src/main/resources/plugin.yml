@@ -25,6 +25,8 @@ permissions:
       aliien.resize.use: true
       aliien.resize.set: true
       aliien.resize.clear: true
+      aliien.resize.scale: true
+      aliien.resize.preview: true
       aliien.resize.admin.*: true
 
   aliien.resize.admin.*:
@@ -50,6 +52,10 @@ permissions:
 
   aliien.resize.clear:
     description: Allows the player to clear their active size.
+    default: true
+
+  aliien.resize.preview:
+    description: Allows the player to use the preview mode.
     default: true
 
   aliien.resize.scale:
@@ -103,4 +109,19 @@ permissions:
 
   aliien.resize.admin.clearconfig:
     description: Clears up unnecessary keys in the config (that were only used in past updates)
+    default: op
+
+  aliien.resize.admin.setpreview.+:
+    description: Allows an admin to use all set-preview options.
+    default: op
+    children:
+      aliien.resize.admin.setpreview.npc: true
+      aliien.resize.admin.setpreview.spawn: true
+
+  aliien.resize.admin.setpreview.npc:
+    description: Allows an admin to set the location of the preview NPC
+    default: op
+
+  aliien.resize.admin.setpreview.spawn:
+    description: Allows an admin to set the location of the spawn in the preview mode
     default: op
