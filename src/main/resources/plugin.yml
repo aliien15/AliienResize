@@ -40,6 +40,7 @@ permissions:
       aliien.resize.admin.debug: true
       aliien.resize.admin.scale: true
       aliien.resize.admin.clearconfig: true
+      aliien.resize.admin.setpreview.*: true
 
   # Individual player perms
   aliien.resize.menu:
