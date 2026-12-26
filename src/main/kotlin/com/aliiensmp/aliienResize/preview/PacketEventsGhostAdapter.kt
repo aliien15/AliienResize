@@ -110,8 +110,9 @@ internal constructor(private val packetSender: (Player) -> ((PacketWrapper<*>) -
         packetSender(viewer)?.let { send ->
             send(WrapperPlayServerDestroyEntities(ghost.entityId))
             send(WrapperPlayServerPlayerInfoRemove(listOf(ghost.profileUuid)))
+
+            DebugUtils.send("Destroyed preview ghost (id=${ghost.entityId}) for ${viewer.name}.")
         }
-        DebugUtils.send("Destroyed preview ghost (id=${ghost.entityId}) for ${viewer.name}.")
     }
 
     private fun resolveScaleAttribute() =

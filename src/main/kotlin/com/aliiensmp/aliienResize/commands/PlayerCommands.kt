@@ -99,4 +99,13 @@ class PlayerCommands(plugin: AliienResize) : AbstractResizeCommand(plugin) {
             Settings.SUCCESS_SOUND?.play(player, Settings.SOUNDS_ENABLED)
         }
     }
+
+    @Subcommand("preview")
+    @CommandCompletion("@accessible_resize_ids")
+    @CommandPermission("aliien.resize.preview")
+    fun onEnterPreview(player: Player, sizeNode: SizeNode) =
+        plugin.previewService.enterPreviewMode(player, sizeNode.scale)
+
+    @Subcommand("leave")
+    fun onLeavePreview(player: Player) = plugin.previewService.leavePreviewMode(player)
 }

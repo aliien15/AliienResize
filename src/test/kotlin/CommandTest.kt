@@ -49,7 +49,7 @@ class CommandTest : PluginFixture() {
         `when`(plugin.playerDataService).thenReturn(service)
         `when`(plugin.databaseProvider).thenReturn(None())
         `when`(plugin.databaseReady).thenReturn(CompletableFuture.completedFuture(true))
-        val connections = PlayerConnectionListener(plugin, service)
+        val connections = PlayerConnectionListener(plugin)
         val commands = PlayerCommands(plugin)
         val admin = AdminCommands(plugin)
         val data = service.getPlayerData(id)
