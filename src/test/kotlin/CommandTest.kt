@@ -8,6 +8,7 @@ import com.aliiensmp.aliienResize.data.PlayerDataService
 import com.aliiensmp.aliienResize.database.options.None
 import com.aliiensmp.aliienResize.listeners.PlayerConnectionListener
 import com.aliiensmp.aliienResize.listeners.WorldListener
+import com.aliiensmp.aliienResize.preview.PreviewService
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import net.kyori.adventure.text.Component
@@ -47,6 +48,7 @@ class CommandTest : PluginFixture() {
         `when`(block.boundingBox).thenReturn(BoundingBox(0.0, 2.0, 0.0, 1.0, 3.0, 1.0))
         `when`(target.scheduler).thenReturn(scheduler)
         `when`(plugin.playerDataService).thenReturn(service)
+        `when`(plugin.previewService).thenReturn(PreviewService(plugin))
         `when`(plugin.databaseProvider).thenReturn(None())
         `when`(plugin.databaseReady).thenReturn(CompletableFuture.completedFuture(true))
         val connections = PlayerConnectionListener(plugin)

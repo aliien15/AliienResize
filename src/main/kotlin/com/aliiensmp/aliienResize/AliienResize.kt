@@ -198,10 +198,7 @@ class AliienResize : JavaPlugin() {
     private fun setupListeners() {
         DebugUtils.send("Registering Bukkit listeners.")
         server.pluginManager.registerEvents(WorldListener(this), this)
-        server.pluginManager.registerEvents(
-            PlayerConnectionListener(this, playerDataService, previewService),
-            this,
-        )
+        server.pluginManager.registerEvents(PlayerConnectionListener(this), this)
     }
 
     private fun setupPapiHook() {
