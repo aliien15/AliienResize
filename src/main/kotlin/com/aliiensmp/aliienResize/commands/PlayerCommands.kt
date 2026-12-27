@@ -104,8 +104,8 @@ class PlayerCommands(plugin: AliienResize) : AbstractResizeCommand(plugin) {
     @CommandCompletion("@accessible_resize_ids")
     @CommandPermission("aliien.resize.preview")
     fun onEnterPreview(player: Player, sizeNode: SizeNode) =
-        plugin.previewService.enterPreviewMode(player, sizeNode.scale)
+        with(plugin.previewService) { player.enterPreviewMode(sizeNode.scale) }
 
     @Subcommand("leave")
-    fun onLeavePreview(player: Player) = plugin.previewService.leavePreviewMode(player)
+    fun onLeavePreview(player: Player) = with(plugin.previewService) { player.leavePreviewMode() }
 }

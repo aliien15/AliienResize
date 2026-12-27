@@ -10,9 +10,11 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import org.bukkit.GameMode
 import org.bukkit.Location
+import org.bukkit.NamespacedKey
 import org.bukkit.entity.Player
+import org.bukkit.persistence.PersistentDataContainer
+import org.bukkit.persistence.PersistentDataType
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.BeforeEach
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.any
 import org.mockito.Mockito.clearInvocations
 import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.eq
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -30,7 +33,8 @@ import org.mockito.Mockito.`when`
 
 class PreviewTest : PluginFixture() {
     private val ghostAdapter = mock(PreviewGhostAdapter::class.java)
-    private val service = PreviewService(plugin, ghostAdapter)
+    private lateinit var service: PreviewService
+    private val restoreData = mock(PersistentDataContainer::class.java)
     private val ghost = GhostHandle(-100_000, UUID.randomUUID())
     private lateinit var ghostLocation: Location
     private val viewer = mock(Player::class.java)
@@ -41,6 +45,9 @@ class PreviewTest : PluginFixture() {
 
     @BeforeEach
     fun configurePreview() {
+        `when`(plugin.name).thenReturn("AliienResize")
+        service = PreviewService(plugin, ghostAdapter)
+        `when`(viewer.persistentDataContainer).thenReturn(restoreData)
         val server = MockBukkit.getMock()!!
         originalLocation = Location(server.addSimpleWorld("home"), 12.5, 65.0, -4.5, 22f, 9f)
         previewLocation = Location(server.addSimpleWorld("preview"), -10.5, 72.0, 30.5, 90f, -15f)
@@ -71,27 +78,30 @@ class PreviewTest : PluginFixture() {
     }
 
     @Test
-    fun `disconnect cleanup restores game mode before requesting the return teleport`() {
-        service.enterPreviewMode(viewer, 1.75)
+    fun `disconnect cleanup destroys the ghost and saves restore data`() {
+        with(service) { viewer.enterPreviewMode(1.75) }
         entryTeleport.complete(true)
         verify(viewer).gameMode = GameMode.SPECTATOR
         assertSame(ghost, service.getPlayerPreviewSession(playerId)?.ghost)
-        val returnTeleport = CompletableFuture<Boolean>()
-        `when`(viewer.teleportAsync(originalLocation)).thenReturn(returnTeleport)
-        clearInvocations(viewer)
+        clearInvocations(viewer, restoreData)
 
-        service.leavePreviewMode(viewer, isLeaveEvent = true)
+        with(service) { viewer.leavePreviewMode(isLeaveEvent = true) }
 
         assertNull(service.getPlayerPreviewSession(playerId))
-        val calls = inOrder(ghostAdapter, viewer)
+        val calls = inOrder(ghostAdapter, restoreData)
         calls.verify(ghostAdapter).destroyGhost(viewer, ghost)
-        calls.verify(viewer).gameMode = GameMode.ADVENTURE
-        calls.verify(viewer).teleportAsync(originalLocation)
-        assertFalse(returnTeleport.isDone)
+        calls
+            .verify(restoreData)
+            .set(
+                eq(NamespacedKey(plugin, "preview_restore")),
+                any<PersistentDataType<List<String>, List<String>>>(),
+                eq(listOf("home", "12.5", "65.0", "-4.5", "22.0", "9.0", "ADVENTURE")),
+            )
+        verify(viewer, never()).teleportAsync(originalLocation)
         verify(viewer, never()).scheduler
         clearInvocations(viewer)
 
-        service.leavePreviewMode(viewer, isLeaveEvent = true)
+        with(service) { viewer.leavePreviewMode(isLeaveEvent = true) }
 
         verify(viewer).uniqueId
         verifyNoMoreInteractions(viewer)
@@ -99,16 +109,12 @@ class PreviewTest : PluginFixture() {
 
     @Test
     fun `entry callback cannot spawn after the session is removed even while the viewer is online`() {
-        service.enterPreviewMode(viewer, 1.75)
-        `when`(viewer.teleportAsync(originalLocation))
-            .thenReturn(CompletableFuture.completedFuture(true))
-        service.leavePreviewMode(viewer, isLeaveEvent = true)
+        with(service) { viewer.enterPreviewMode(1.75) }
+        with(service) { viewer.leavePreviewMode(isLeaveEvent = true) }
 
         entryTeleport.complete(true)
 
         assertNull(service.getPlayerPreviewSession(playerId))
-        verify(viewer).gameMode = GameMode.ADVENTURE
-        verify(viewer).teleportAsync(originalLocation)
         verify(viewer, never()).gameMode = GameMode.SPECTATOR
         verify(ghostAdapter).destroyGhost(viewer, null)
         verifyNoMoreInteractions(ghostAdapter)
@@ -116,7 +122,7 @@ class PreviewTest : PluginFixture() {
 
     @Test
     fun `offline viewer is discarded when entry finishes before quit cleanup runs`() {
-        service.enterPreviewMode(viewer, 1.75)
+        with(service) { viewer.enterPreviewMode(1.75) }
         `when`(viewer.isOnline).thenReturn(false)
 
         entryTeleport.complete(true)
@@ -128,15 +134,13 @@ class PreviewTest : PluginFixture() {
 
     @Test
     fun `disconnect during spawn destroys the orphaned ghost`() {
-        `when`(viewer.teleportAsync(originalLocation))
-            .thenReturn(CompletableFuture.completedFuture(true))
         doAnswer {
-                service.leavePreviewMode(viewer, isLeaveEvent = true)
+                with(service) { viewer.leavePreviewMode(isLeaveEvent = true) }
                 ghost
             }
             .`when`(ghostAdapter)
             .spawnGhost(viewer, ghostLocation, 1.75)
-        service.enterPreviewMode(viewer, 1.75)
+        with(service) { viewer.enterPreviewMode(1.75) }
 
         entryTeleport.complete(true)
 
@@ -145,8 +149,6 @@ class PreviewTest : PluginFixture() {
         calls.verify(viewer).gameMode = GameMode.SPECTATOR
         calls.verify(ghostAdapter).spawnGhost(viewer, ghostLocation, 1.75)
         calls.verify(ghostAdapter).destroyGhost(viewer, null)
-        calls.verify(viewer).gameMode = GameMode.ADVENTURE
-        calls.verify(viewer).teleportAsync(originalLocation)
         calls.verify(ghostAdapter).destroyGhost(viewer, ghost)
     }
 
@@ -155,32 +157,30 @@ class PreviewTest : PluginFixture() {
         for (success in listOf(true, false)) {
             val oldTeleport = CompletableFuture<Boolean>()
             `when`(viewer.teleportAsync(previewLocation)).thenReturn(oldTeleport)
-            `when`(viewer.teleportAsync(originalLocation))
-                .thenReturn(CompletableFuture.completedFuture(true))
-            service.enterPreviewMode(viewer, 1.75)
-            service.leavePreviewMode(viewer, isLeaveEvent = true)
+            with(service) { viewer.enterPreviewMode(1.75) }
+            with(service) { viewer.leavePreviewMode(isLeaveEvent = true) }
             `when`(viewer.teleportAsync(previewLocation)).thenReturn(CompletableFuture<Boolean>())
-            service.enterPreviewMode(viewer, 0.75)
+            with(service) { viewer.enterPreviewMode(0.75) }
             val replacement = requireNotNull(service.getPlayerPreviewSession(playerId))
 
             oldTeleport.complete(success)
 
             assertSame(replacement, service.getPlayerPreviewSession(playerId))
             verify(viewer, never()).gameMode = GameMode.SPECTATOR
-            service.leavePreviewMode(viewer, isLeaveEvent = true)
+            with(service) { viewer.leavePreviewMode(isLeaveEvent = true) }
         }
     }
 
     @Test
     fun `duplicate entry preserves original session and failed teleport clears it`() {
-        service.enterPreviewMode(viewer, 1.75)
+        with(service) { viewer.enterPreviewMode(1.75) }
         val session = requireNotNull(service.getPlayerPreviewSession(playerId))
         assertEquals(playerId, session.playerUuid)
         assertEquals(originalLocation, session.previousLocation)
         assertEquals(GameMode.ADVENTURE, session.previousGameMode)
         assertEquals(1.75, session.previewScale)
 
-        service.enterPreviewMode(viewer, 0.75)
+        with(service) { viewer.enterPreviewMode(0.75) }
 
         assertSame(session, service.getPlayerPreviewSession(playerId))
         verify(viewer).teleportAsync(previewLocation)
@@ -193,7 +193,7 @@ class PreviewTest : PluginFixture() {
     fun `disabled preview leaves the player untouched`() {
         settings.set("preview.enabled", false)
         ConfigManager.bindConfig(settings, Settings)
-        service.enterPreviewMode(viewer, 1.75)
+        with(service) { viewer.enterPreviewMode(1.75) }
 
         assertNull(service.getPlayerPreviewSession(playerId))
         verify(viewer, never()).teleportAsync(any(Location::class.java))

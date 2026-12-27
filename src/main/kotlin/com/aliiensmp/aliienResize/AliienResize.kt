@@ -115,7 +115,7 @@ class AliienResize : JavaPlugin() {
         if (::previewService.isInitialized) {
             server.onlinePlayers.forEach { player ->
                 if (previewService.getPlayerPreviewSession(player.uniqueId) != null) {
-                    previewService.leavePreviewMode(player, isLeaveEvent = true)
+                    with(previewService) { player.leavePreviewMode(isLeaveEvent = true) }
                 }
             }
         }

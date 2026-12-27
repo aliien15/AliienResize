@@ -7,44 +7,52 @@ import com.aliiensmp.core.utils.DebugUtils
 import com.aliiensmp.core.utils.MessageUtils
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.logging.Level
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
 import org.bukkit.Location
+import org.bukkit.NamespacedKey
 import org.bukkit.entity.Player
+import org.bukkit.persistence.PersistentDataType
 
 class PreviewService(
     private val plugin: AliienResize,
     private val ghostAdapter: PreviewGhostAdapter = PacketEventsGhostAdapter(),
 ) {
     private val playersInPreview = ConcurrentHashMap<UUID, PreviewSession>()
+    private val restoreKey = NamespacedKey(plugin, "preview_restore")
 
     // Mainly for tests
     fun getPlayerPreviewSession(playerUuid: UUID): PreviewSession? = playersInPreview[playerUuid]
 
-    fun enterPreviewMode(player: Player, previewScale: Double) {
+    fun Player.enterPreviewMode(previewScale: Double) {
         if (!Settings.PREVIEW_ENABLED) {
             DebugUtils.send(
-                "Player ${player.name} tried to enter the preview mode, but this feature is disabled."
+                "Player ${this.name} tried to enter the preview mode, but this feature is disabled."
             )
-            MessageUtils.send(player, Messages.PREFIX, Messages.PREVIEW_DISABLED)
+            MessageUtils.send(this, Messages.PREFIX, Messages.PREVIEW_DISABLED)
             return
         }
 
-        val world = Bukkit.getWorld(Settings.PREVIEW_SPAWN_WORLD)
-        if (world == null) {
-            DebugUtils.send(
-                "Preview world '${Settings.PREVIEW_SPAWN_WORLD}' is not loaded; cannot preview for ${player.name}."
-            )
-            MessageUtils.send(player, Messages.PREFIX, Messages.PREVIEW_FAIL)
-            return
-        }
+        val world =
+            Bukkit.getWorld(Settings.PREVIEW_SPAWN_WORLD)
+                ?: run {
+                    DebugUtils.send(
+                        "Preview world '${Settings.PREVIEW_SPAWN_WORLD}' is not loaded; cannot preview for ${this.name}."
+                    )
+                    MessageUtils.send(this, Messages.PREFIX, Messages.PREVIEW_FAIL)
+                    return
+                }
 
+        val player = this
         val playerUuid = player.uniqueId
+        val previousLocation = player.location.clone()
+        val previousGameMode = player.gameMode
         val previewSession =
             PreviewSession(
                 playerUuid = playerUuid,
-                previousLocation = player.location.clone(),
-                previousGameMode = player.gameMode,
+                previousLocation = previousLocation,
+                previousGameMode = previousGameMode,
                 previewScale = previewScale,
             )
 
@@ -55,6 +63,8 @@ class PreviewService(
             MessageUtils.send(player, Messages.PREFIX, Messages.PREVIEW_ALREADY)
             return
         }
+
+        player.saveRestoreData(previousLocation, previousGameMode)
 
         val spawnLocation =
             Location(
@@ -79,6 +89,19 @@ class PreviewService(
         player.teleportAsync(spawnLocation).thenAccept { success ->
             if (!success) {
                 discardEntry(previewSession)
+
+                // Only clear PDC if no newer preview session replaced this one.
+                if (playersInPreview[playerUuid] == null) {
+                    player.scheduler.run(
+                        plugin,
+                        { _ ->
+                            if (player.isOnline && playersInPreview[playerUuid] == null) {
+                                player.clearRestoreData()
+                            }
+                        },
+                        null,
+                    )
+                }
                 DebugUtils.send(
                     "Teleport to preview room failed for ${player.name}; session rolled back."
                 )
@@ -134,13 +157,8 @@ class PreviewService(
         }
     }
 
-    private fun discardEntry(session: PreviewSession) {
-        playersInPreview.computeIfPresent(session.playerUuid) { _, current ->
-            if (current === session) null else current
-        }
-    }
-
-    fun leavePreviewMode(player: Player, isLeaveEvent: Boolean = false) {
+    fun Player.leavePreviewMode(isLeaveEvent: Boolean = false) {
+        val player = this
         val playerUuid = player.uniqueId
         val session =
             playersInPreview.remove(playerUuid)
@@ -158,12 +176,12 @@ class PreviewService(
         ghostAdapter.destroyGhost(player, session.ghost)
 
         if (isLeaveEvent) {
-            // During PlayerQuitEvent, restore immediately so they don't relog in Spectator mode
-            player.gameMode = session.previousGameMode
-            player.teleportAsync(session.previousLocation)
-            DebugUtils.send("Player ${player.name} left while in preview mode; state restored.")
+            player.saveRestoreData(session.previousLocation, session.previousGameMode)
+            DebugUtils.send("Player ${player.name} left while in preview mode.")
             return
         }
+
+        player.clearRestoreData()
 
         player.teleportAsync(session.previousLocation).thenRun {
             player.scheduler.run(
@@ -182,5 +200,62 @@ class PreviewService(
                     { _ -> DebugUtils.send("Player ${player.name} has left the preview mode.") },
                 )
         }
+    }
+
+    private fun discardEntry(session: PreviewSession) {
+        playersInPreview.computeIfPresent(session.playerUuid) { _, current ->
+            if (current === session) null else current
+        }
+    }
+
+    fun Player.clearRestoreData() {
+        this.persistentDataContainer.remove(restoreKey)
+    }
+
+    fun Player.saveRestoreData(loc: Location, gameMode: GameMode) {
+        val worldName = loc.world?.name ?: return
+        val data =
+            listOf(
+                worldName,
+                loc.x.toString(),
+                loc.y.toString(),
+                loc.z.toString(),
+                loc.yaw.toString(),
+                loc.pitch.toString(),
+                gameMode.name,
+            )
+        this.persistentDataContainer.set(restoreKey, PersistentDataType.LIST.strings(), data)
+    }
+
+    fun Player.consumeRestoreData(): Pair<Location, GameMode>? {
+        val pdc = this.persistentDataContainer
+        val raw = pdc.get(restoreKey, PersistentDataType.LIST.strings()) ?: return null
+        pdc.remove(restoreKey)
+
+        if (raw.size != 7) {
+            DebugUtils.send(
+                Level.WARNING,
+                "Malformed preview restore PDC data for ${this.name} (size=${raw.size}); cleared.",
+            )
+            return null
+        }
+
+        val world =
+            Bukkit.getWorld(raw[0])
+                ?: run {
+                    DebugUtils.send(
+                        Level.WARNING,
+                        "World '${raw[0]}' is not loaded; cannot resend player ${this.name} to previous location.",
+                    )
+                    return null
+                }
+        val x = raw[1].toDoubleOrNull() ?: return null
+        val y = raw[2].toDoubleOrNull() ?: return null
+        val z = raw[3].toDoubleOrNull() ?: return null
+        val yaw = raw[4].toFloatOrNull() ?: return null
+        val pitch = raw[5].toFloatOrNull() ?: return null
+        val gameMode = runCatching { GameMode.valueOf(raw[6]) }.getOrNull() ?: return null
+
+        return Location(world, x, y, z, yaw, pitch) to gameMode
     }
 }
