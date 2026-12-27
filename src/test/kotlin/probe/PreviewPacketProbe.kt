@@ -6,14 +6,18 @@ import com.github.retrooper.packetevents.PacketEvents
 import com.github.retrooper.packetevents.netty.buffer.ByteBufHelper
 import com.github.retrooper.packetevents.netty.buffer.UnpooledByteBufAllocationHelper
 import com.github.retrooper.packetevents.protocol.attribute.Attributes
+import com.github.retrooper.packetevents.protocol.entity.data.EntityDataTypes
 import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes
 import com.github.retrooper.packetevents.protocol.packettype.PacketType
+import com.github.retrooper.packetevents.protocol.player.ClientVersion
 import com.github.retrooper.packetevents.wrapper.PacketWrapper
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDestroyEntities
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityMetadata
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoRemove
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSpawnEntity
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerTeams
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerTeams.TeamMode
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerUpdateAttributes
 import java.lang.reflect.Proxy
 import java.util.UUID
@@ -71,16 +75,20 @@ private fun verifyGhostPackets(viewer: Player, location: Location, expectedScale
         roundTrip(packet)
         packets.add(packet)
     }
-    val adapter = PacketEventsGhostAdapter { recipient ->
-        check(recipient === viewer)
-        send
-    }
+    val version = PacketEvents.getAPI().serverManager.version.toClientVersion()
+    val adapter =
+        PacketEventsGhostAdapter(
+            packetSender = { recipient ->
+                check(recipient === viewer)
+                send
+            }
+        )
     val ghost = checkNotNull(adapter.spawnGhost(viewer, location, expectedScale))
     adapter.updateScale(viewer, ghost, 1.0)
     adapter.destroyGhost(viewer, ghost)
 
-    check(packets.size == 7) {
-        "Expected seven preview packets, got ${packets.map { it.javaClass.simpleName }}"
+    check(packets.size == 9) {
+        "Expected nine preview packets, got ${packets.map { it.javaClass.simpleName }}"
     }
     val info = packets[0] as WrapperPlayServerPlayerInfoUpdate
     val profile = info.entries.single()
@@ -100,8 +108,17 @@ private fun verifyGhostPackets(viewer: Player, location: Location, expectedScale
             spawn.position.y == location.y &&
             spawn.position.z == location.z
     )
-    check((packets[2] as WrapperPlayServerEntityMetadata).entityId == ghost.entityId)
-    for ((index, expected) in listOf(3 to expectedScale, 4 to 1.0)) {
+    val metadata = packets[2] as WrapperPlayServerEntityMetadata
+    check(metadata.entityId == ghost.entityId)
+    val skinLayers = metadata.entityMetadata.single()
+    val expectedIndex = if (version.isOlderThan(ClientVersion.V_1_21_9)) 17 else 16
+    check(skinLayers.index == expectedIndex && skinLayers.type == EntityDataTypes.BYTE)
+    check(skinLayers.value == 0x7F.toByte())
+    val createTeam = packets[3] as WrapperPlayServerTeams
+    check(createTeam.teamMode == TeamMode.CREATE && createTeam.teamInfo.isPresent)
+    check(createTeam.players.single() == profile.gameProfile.name)
+    check(createTeam.players.single() != viewer.name)
+    for ((index, expected) in listOf(4 to expectedScale, 5 to 1.0)) {
         val update = packets[index] as WrapperPlayServerUpdateAttributes
         val property = update.properties.single()
         check(update.entityId == ghost.entityId && property.value == expected)
@@ -109,10 +126,13 @@ private fun verifyGhostPackets(viewer: Player, location: Location, expectedScale
             "Scale attribute did not survive the wire codec"
         }
     }
-    check((packets[5] as WrapperPlayServerDestroyEntities).entityIds.single() == ghost.entityId)
+    check((packets[6] as WrapperPlayServerDestroyEntities).entityIds.single() == ghost.entityId)
     check(
-        (packets[6] as WrapperPlayServerPlayerInfoRemove).profileIds.single() == ghost.profileUuid
+        (packets[7] as WrapperPlayServerPlayerInfoRemove).profileIds.single() == ghost.profileUuid
     )
+    val removeTeam = packets[8] as WrapperPlayServerTeams
+    check(removeTeam.teamMode == TeamMode.REMOVE && removeTeam.teamName == createTeam.teamName)
+    check(removeTeam.players.isEmpty() && removeTeam.teamInfo.isEmpty)
 }
 
 private fun roundTrip(packet: PacketWrapper<*>) {
