@@ -105,4 +105,10 @@ object Messages {
 
     @Key("messages.preview.fail")
     var PREVIEW_FAIL = "&cFailed to enter preview mode, please try again later."
+
+    @Key("messages.preview.success-admin")
+    var PREVIEW_SUCCESS_ADMIN = "&aYou have successfully set a new preview location!"
+
+    @Key("messages.preview.fail-admin")
+    var PREVIEW_FAIL_ADMIN = "&cFailed to set a new preview location!"
 }

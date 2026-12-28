@@ -46,6 +46,8 @@ messages:
     not-in: "&cYou are not in the preview mode!"
     disabled: "&cThis feature is disabled!"
     fail: "&cFailed to enter preview mode, please try again later."
+    success-admin: "&aYou have successfully set a new preview location!"
+    fail-admin: "&cFailed to set a new preview location!"
 
 # DO NOT under any circumstance touch this unless you are told to by the official support
 config-version: 4

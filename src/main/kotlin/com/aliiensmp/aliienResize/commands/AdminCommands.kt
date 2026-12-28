@@ -217,6 +217,104 @@ class AdminCommands(plugin: AliienResize) : AbstractResizeCommand(plugin) {
             }
     }
 
+    private enum class PreviewTarget(val configPath: String) {
+        NPC("preview.npc"),
+        SPAWN("preview.spawn"),
+    }
+
+    @Subcommand("admin setpreview npc")
+    @CommandPermission("aliien.resize.admin.setpreview.npc")
+    fun onSetPreviewNpc(player: Player) {
+        savePreviewLocation(player, PreviewTarget.NPC)
+    }
+
+    @Subcommand("admin setpreview spawn")
+    @CommandPermission("aliien.resize.admin.setpreview.spawn")
+    fun onSetPreviewSpawn(player: Player) {
+        savePreviewLocation(player, PreviewTarget.SPAWN)
+    }
+
+    private fun savePreviewLocation(player: Player, target: PreviewTarget) {
+        val location = player.location
+        val worldName =
+            location.world?.name
+                ?: run {
+                    DebugUtils.send(
+                        Level.WARNING,
+                        "Cannot save preview ${target.name.lowercase()} for ${player.name}: world is null.",
+                    )
+                    MessageUtils.send(player, Messages.PREFIX, Messages.PREVIEW_FAIL_ADMIN)
+                    return
+                }
+
+        val x = location.x
+        val y = location.y
+        val z = location.z
+        val yaw = location.yaw
+        val pitch = location.pitch
+        val path = target.configPath
+
+        plugin.settingsFile.set("$path.x", x)
+        plugin.settingsFile.set("$path.y", y)
+        plugin.settingsFile.set("$path.z", z)
+        plugin.settingsFile.set("$path.yaw", yaw)
+        plugin.settingsFile.set("$path.pitch", pitch)
+        plugin.settingsFile.set("$path.world", worldName)
+
+        syncPreviewSettings(target, worldName, x, y, z, yaw, pitch)
+
+        val targetLabel = target.name.lowercase()
+        val playerUuid = player.uniqueId
+
+        CompletableFuture.runAsync { plugin.settingsFile.save() }
+            .whenComplete { _, throwable ->
+                val message =
+                    if (throwable == null) {
+                        DebugUtils.send(
+                            "Saved preview $targetLabel location for ${player.name} ($worldName: $x, $y, $z)."
+                        )
+                        Messages.PREVIEW_SUCCESS_ADMIN
+                    } else {
+                        DebugUtils.send(
+                            Level.SEVERE,
+                            "Failed to save settings.yml while setting preview $targetLabel location: ${throwable.message}",
+                        )
+                        Messages.PREVIEW_FAIL_ADMIN
+                    }
+
+                MessageUtils.sendIfOnline(playerUuid, Messages.PREFIX, message)
+            }
+    }
+
+    private fun syncPreviewSettings(
+        target: PreviewTarget,
+        worldName: String,
+        x: Double,
+        y: Double,
+        z: Double,
+        yaw: Float,
+        pitch: Float,
+    ) {
+        when (target) {
+            PreviewTarget.NPC -> {
+                Settings.PREVIEW_NPC_WORLD = worldName
+                Settings.PREVIEW_NPC_X = x
+                Settings.PREVIEW_NPC_Y = y
+                Settings.PREVIEW_NPC_Z = z
+                Settings.PREVIEW_NPC_YAW = yaw.toDouble()
+                Settings.PREVIEW_NPC_PITCH = pitch.toDouble()
+            }
+            PreviewTarget.SPAWN -> {
+                Settings.PREVIEW_SPAWN_WORLD = worldName
+                Settings.PREVIEW_SPAWN_X = x
+                Settings.PREVIEW_SPAWN_Y = y
+                Settings.PREVIEW_SPAWN_Z = z
+                Settings.PREVIEW_SPAWN_YAW = yaw.toDouble()
+                Settings.PREVIEW_SPAWN_PITCH = pitch.toDouble()
+            }
+        }
+    }
+
     private fun hasConvertedSizeSlots(): Boolean {
         val sizeSlots = plugin.mainMenuFile.getIntList(MenuLayoutConverter.SIZE_SLOTS_PATH)
         return sizeSlots?.any(::isValidGuiSlot) == true
