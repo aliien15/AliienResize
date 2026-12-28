@@ -18,6 +18,7 @@ import org.bukkit.persistence.PersistentDataType
 class PreviewService(
     private val plugin: AliienResize,
     private val ghostAdapter: PreviewGhostAdapter = PacketEventsGhostAdapter(),
+    private val isPreviewAvailable: Boolean = true,
 ) {
     private val playersInPreview = ConcurrentHashMap<UUID, PreviewSession>()
     private val restoreKey = NamespacedKey(plugin, "preview_restore")
@@ -26,6 +27,15 @@ class PreviewService(
     fun getPlayerPreviewSession(playerUuid: UUID): PreviewSession? = playersInPreview[playerUuid]
 
     fun Player.enterPreviewMode(previewScale: Double) {
+        if (!isPreviewAvailable) {
+            DebugUtils.send(
+                Level.WARNING,
+                "Player ${this.name} tried to enter preview mode, but this feature is currently not available (check if you have PacketEvents on your server)",
+            )
+            MessageUtils.send(this, Messages.PREFIX, Messages.PREVIEW_FAIL)
+            return
+        }
+
         if (!Settings.PREVIEW_ENABLED) {
             DebugUtils.send(
                 "Player ${this.name} tried to enter the preview mode, but this feature is disabled."

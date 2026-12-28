@@ -125,6 +125,7 @@ scale:
 
 # Preview mode: this is used so users can see how certain sizes look
 # before purchasing them or if they are just curious
+# IMPORTANT: this feature required PacketEvents
 preview:
   enabled: false
   # Location of the preview NPC that players will see when previewing

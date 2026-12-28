@@ -91,7 +91,9 @@ object Messages {
     var CLEARCONFIG_FAIL: String =
         "&cFailed to convert config (there is either nothing to be cleared or there was an error in console)"
 
-    @Key("messages.preview.success") var PREVIEW_SUCCESS = "&aYou have entered the preview mode!"
+    @Key("messages.preview.success")
+    var PREVIEW_SUCCESS =
+        "&aYou have entered the preview mode, use /resize leave to leave the preview mode!"
 
     @Key("messages.preview.leave") var PREVIEW_LEAVE = "&aYou have left the preview mode!"
 

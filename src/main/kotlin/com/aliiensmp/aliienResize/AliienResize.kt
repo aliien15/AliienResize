@@ -29,6 +29,7 @@ import com.aliiensmp.core.utils.DebugUtils
 import com.aliiensmp.core.utils.MessageUtils
 import com.aliiensmp.core.utils.updatechecker.UpdateChecker
 import com.aliiensmp.core.utils.updatechecker.UpdateNotifyListener
+import com.github.retrooper.packetevents.PacketEvents
 import java.util.*
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -159,13 +160,30 @@ class AliienResize : JavaPlugin() {
     }
 
     private fun setupPreviewService() {
-        if (Settings.PREVIEW_ENABLED && server.pluginManager.getPlugin("packetevents") == null) {
+        val packetEvents = server.pluginManager.getPlugin("packetevenets")
+        val isPacketEventsOn =
+            packetEvents != null && packetEvents.isEnabled && isPacketEventsApiReady()
+        if (Settings.PREVIEW_ENABLED && !isPacketEventsOn) {
             logger.warning(
-                "Preview mode is enabled in settings.yml, but PacketEvents was not found; ghost previews may fail."
+                "Preview mode is enabled in settings.yml, but PacketEvents is missing, disabled, or not initialized; disabling preview mode."
             )
         }
-        previewService = PreviewService(this)
+        previewService = PreviewService(this, isPreviewAvailable = isPacketEventsOn)
         DebugUtils.send("PreviewService initialized.")
+    }
+
+    private fun isPacketEventsApiReady(): Boolean {
+        runCatching {
+                val api = PacketEvents.getAPI() ?: return@runCatching false
+                api.isLoaded && api.isInitialized
+            }
+            .getOrElse { ex ->
+                DebugUtils.send(
+                    Level.WARNING,
+                    "PacketEvents API readiness check failed: ${ex.message}",
+                )
+                false
+            }
     }
 
     private fun handleConfigConversion() {
@@ -173,7 +191,7 @@ class AliienResize : JavaPlugin() {
 
         if (!menuLayoutConverter.needsConverting()) {
             DebugUtils.send(
-                "Menu layout convertion detected as not needed, therefore it is being skipped."
+                "Menu layout conversion detected as not needed, therefore it is being skipped."
             )
             return
         }
