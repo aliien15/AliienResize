@@ -172,7 +172,7 @@ class AliienResize : JavaPlugin() {
         DebugUtils.send("PreviewService initialized.")
     }
 
-    private fun isPacketEventsApiReady(): Boolean {
+    private fun isPacketEventsApiReady(): Boolean =
         runCatching {
                 val api = PacketEvents.getAPI() ?: return@runCatching false
                 api.isLoaded && api.isInitialized
@@ -184,7 +184,6 @@ class AliienResize : JavaPlugin() {
                 )
                 false
             }
-    }
 
     private fun handleConfigConversion() {
         val menuLayoutConverter = MenuLayoutConverter(mainMenuFile, sizesFile)
