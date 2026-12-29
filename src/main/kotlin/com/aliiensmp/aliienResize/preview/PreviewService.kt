@@ -5,8 +5,10 @@ import com.aliiensmp.aliienResize.config.Messages
 import com.aliiensmp.aliienResize.config.Settings
 import com.aliiensmp.core.utils.DebugUtils
 import com.aliiensmp.core.utils.MessageUtils
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.logging.Level
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
@@ -17,17 +19,27 @@ import org.bukkit.persistence.PersistentDataType
 
 class PreviewService(
     private val plugin: AliienResize,
-    private val ghostAdapter: PreviewGhostAdapter = PacketEventsGhostAdapter(),
-    private val isPreviewAvailable: Boolean = true,
+    private val ghostAdapter: PreviewGhostAdapter? = null,
 ) {
     private val playersInPreview = ConcurrentHashMap<UUID, PreviewSession>()
+
+    private class LeashTask(val session: PreviewSession, val task: ScheduledTask)
+
+    private val leashTasks = ConcurrentHashMap<UUID, LeashTask>()
+    private val shuttingDown = AtomicBoolean()
     private val restoreKey = NamespacedKey(plugin, "preview_restore")
+
+    companion object {
+        private const val LEASH_CHECK_PERIOD_TICKS = 10L
+    }
 
     // Mainly for tests
     fun getPlayerPreviewSession(playerUuid: UUID): PreviewSession? = playersInPreview[playerUuid]
 
+    fun isInPreview(playerUuid: UUID): Boolean = playersInPreview.containsKey(playerUuid)
+
     fun Player.enterPreviewMode(previewScale: Double) {
-        if (!isPreviewAvailable) {
+        if (ghostAdapter == null) {
             DebugUtils.send(
                 Level.WARNING,
                 "Player ${this.name} tried to enter preview mode, but this feature is currently not available (check if you have PacketEvents on your server)",
@@ -140,6 +152,12 @@ class PreviewService(
 
                     player.gameMode = GameMode.SPECTATOR
                     val ghostHandle = ghostAdapter.spawnGhost(player, ghostLocation, previewScale)
+                    if (ghostHandle == null) {
+                        if (discardEntry(previewSession)) {
+                            player.restorePreviewLocation(previewSession, Messages.PREVIEW_FAIL)
+                        }
+                        return@run
+                    }
 
                     /*
                     The identity check above is not a lock, so
@@ -160,6 +178,16 @@ class PreviewService(
                         return@run
                     }
 
+                    if (Settings.PREVIEW_MAX_DISTANCE > 0.0) {
+                        startLeashTask(
+                            player = player,
+                            expectedSession = spawnedSession,
+                            anchorLocation = ghostLocation,
+                            maxDistanceSquared =
+                                Settings.PREVIEW_MAX_DISTANCE * Settings.PREVIEW_MAX_DISTANCE,
+                        )
+                    }
+
                     MessageUtils.send(player, Messages.PREFIX, Messages.PREVIEW_SUCCESS)
                 },
                 null,
@@ -167,9 +195,73 @@ class PreviewService(
         }
     }
 
+    private fun startLeashTask(
+        player: Player,
+        expectedSession: PreviewSession,
+        anchorLocation: Location,
+        maxDistanceSquared: Double,
+    ) {
+        val playerUuid = player.uniqueId
+        val anchorWorldId = anchorLocation.world?.uid ?: return
+
+        val retired = AtomicBoolean()
+        val task =
+            player.scheduler.runAtFixedRate(
+                plugin,
+                { scheduledTask ->
+                    if (!player.isOnline || playersInPreview[playerUuid] !== expectedSession) {
+                        scheduledTask.cancel()
+                        removeLeashTask(expectedSession)
+                        return@runAtFixedRate
+                    }
+
+                    val currentLoc = player.location
+                    val worldMismatch = currentLoc.world?.uid != anchorWorldId
+                    val exceededRadius =
+                        !worldMismatch &&
+                            currentLoc.distanceSquared(anchorLocation) > maxDistanceSquared
+
+                    if (worldMismatch || exceededRadius) {
+                        scheduledTask.cancel()
+                        removeLeashTask(expectedSession)
+                        DebugUtils.send(
+                            "Ejecting ${player.name} from preview mode (worldMismatch=$worldMismatch, exceededRadius=$exceededRadius)."
+                        )
+                        player.leavePreviewMode()
+                    }
+                },
+                {
+                    retired.set(true)
+                    removeLeashTask(expectedSession)
+                },
+                LEASH_CHECK_PERIOD_TICKS,
+                LEASH_CHECK_PERIOD_TICKS,
+            )
+
+        task ?: return
+        val leash = LeashTask(expectedSession, task)
+        var replaced: LeashTask? = null
+        val registered =
+            leashTasks.compute(playerUuid) { _, existing ->
+                if (
+                    retired.get() ||
+                        shuttingDown.get() ||
+                        playersInPreview[playerUuid] !== expectedSession
+                ) {
+                    existing
+                } else {
+                    replaced = existing
+                    leash
+                }
+            }
+        if (registered !== leash) task.cancel()
+        replaced?.task?.cancel()
+    }
+
     fun Player.leavePreviewMode(isLeaveEvent: Boolean = false) {
         val player = this
         val playerUuid = player.uniqueId
+
         val session =
             playersInPreview.remove(playerUuid)
                 ?: run {
@@ -182,8 +274,9 @@ class PreviewService(
                     return
                 }
 
+        removeLeashTask(session)?.cancel()
         DebugUtils.send("Removing player ${player.name} from the preview mode.")
-        ghostAdapter.destroyGhost(player, session.ghost)
+        ghostAdapter?.destroyGhost(player, session.ghost)
 
         if (isLeaveEvent) {
             player.saveRestoreData(session.previousLocation, session.previousGameMode)
@@ -191,6 +284,11 @@ class PreviewService(
             return
         }
 
+        player.restorePreviewLocation(session, Messages.PREVIEW_LEAVE)
+    }
+
+    private fun Player.restorePreviewLocation(session: PreviewSession, message: String) {
+        val player = this
         player.clearRestoreData()
 
         player.teleportAsync(session.previousLocation).thenRun {
@@ -199,7 +297,7 @@ class PreviewService(
                 { _ ->
                     if (!player.isOnline) return@run
                     player.gameMode = session.previousGameMode
-                    MessageUtils.send(player, Messages.PREFIX, Messages.PREVIEW_LEAVE)
+                    MessageUtils.send(player, Messages.PREFIX, message)
                 },
                 null,
             )
@@ -212,10 +310,32 @@ class PreviewService(
         }
     }
 
-    private fun discardEntry(session: PreviewSession) {
-        playersInPreview.computeIfPresent(session.playerUuid) { _, current ->
-            if (current === session) null else current
+    fun shutdown() {
+        shuttingDown.set(true)
+        (leashTasks.keys + playersInPreview.keys).forEach { playerUuid ->
+            leashTasks.remove(playerUuid)?.task?.cancel()
         }
+    }
+
+    private fun removeLeashTask(session: PreviewSession): ScheduledTask? {
+        var removed: ScheduledTask? = null
+        leashTasks.computeIfPresent(session.playerUuid) { _, leash ->
+            if (leash.session !== session) return@computeIfPresent leash
+            removed = leash.task
+            null
+        }
+        return removed
+    }
+
+    private fun discardEntry(session: PreviewSession): Boolean {
+        var removed = false
+        playersInPreview.computeIfPresent(session.playerUuid) { _, current ->
+            if (current !== session) return@computeIfPresent current
+            removed = true
+            null
+        }
+        removeLeashTask(session)?.cancel()
+        return removed
     }
 
     fun Player.clearRestoreData() {

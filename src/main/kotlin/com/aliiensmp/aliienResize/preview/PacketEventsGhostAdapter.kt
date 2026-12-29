@@ -49,11 +49,34 @@ internal constructor(
             }
         })
 
+    companion object {
+        internal fun isApiReady(): Boolean =
+            runCatching {
+                    val api = PacketEvents.getAPI() ?: return@runCatching false
+                    api.isLoaded && api.isInitialized
+                }
+                .getOrElse { ex ->
+                    DebugUtils.send(
+                        Level.WARNING,
+                        "PacketEvents API readiness check failed: ${ex.message}",
+                    )
+                    false
+                }
+    }
+
     // Negative IDs avoid colliding with server-allocated entity IDs
     private val nextEntityId = AtomicInteger(-100_000)
 
     override fun spawnGhost(viewer: Player, location: Location, scale: Double): GhostHandle? {
-        val send = packetSender(viewer)
+        val send =
+            packetSender(viewer)
+                ?: run {
+                    DebugUtils.send(
+                        Level.WARNING,
+                        "Cannot spawn preview ghost for ${viewer.name}: no packet sender.",
+                    )
+                    return null
+                }
         val ghostId = nextEntityId.getAndDecrement()
         val ghostUuid = UUID.randomUUID()
         val handle = GhostHandle(ghostId, ghostUuid)
@@ -66,68 +89,66 @@ internal constructor(
 
         val profile = UserProfile(ghostUuid, profileName, textures)
 
-        send?.let {
-            val infoAdd =
-                WrapperPlayServerPlayerInfoUpdate(
-                    EnumSet.of(
-                        WrapperPlayServerPlayerInfoUpdate.Action.ADD_PLAYER,
-                        WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_LISTED,
-                    ),
-                    WrapperPlayServerPlayerInfoUpdate.PlayerInfo(
-                        profile,
-                        false, // unlisted in tab
-                        0,
-                        GameMode.SURVIVAL,
-                        null,
-                        null,
-                    ),
-                )
-            send(infoAdd)
-
-            val spawn =
-                WrapperPlayServerSpawnEntity(
-                    ghostId,
-                    Optional.of(ghostUuid),
-                    EntityTypes.PLAYER,
-                    Vector3d(location.x, location.y, location.z),
-                    location.pitch,
-                    location.yaw,
-                    location.yaw,
+        val infoAdd =
+            WrapperPlayServerPlayerInfoUpdate(
+                EnumSet.of(
+                    WrapperPlayServerPlayerInfoUpdate.Action.ADD_PLAYER,
+                    WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_LISTED,
+                ),
+                WrapperPlayServerPlayerInfoUpdate.PlayerInfo(
+                    profile,
+                    false, // unlisted in tab
                     0,
-                    Optional.empty(),
-                )
-            send(spawn)
+                    GameMode.SURVIVAL,
+                    null,
+                    null,
+                ),
+            )
+        send(infoAdd)
 
-            val protocolVersion = versionResolver(viewer)
-            val skinMetadata = SkinLayersMetadataIndex.buildMetadata(protocolVersion)
-            if (skinMetadata.isNotEmpty()) {
-                send(WrapperPlayServerEntityMetadata(ghostId, skinMetadata))
-            } else {
-                DebugUtils.send(
-                    Level.FINE,
-                    "Skipping skin-layers EntityData for ${viewer.name} (version=${protocolVersion?.releaseName ?: "unknown"}).",
-                )
-            }
+        val spawn =
+            WrapperPlayServerSpawnEntity(
+                ghostId,
+                Optional.of(ghostUuid),
+                EntityTypes.PLAYER,
+                Vector3d(location.x, location.y, location.z),
+                location.pitch,
+                location.yaw,
+                location.yaw,
+                0,
+                Optional.empty(),
+            )
+        send(spawn)
 
-            val teamInfo =
-                ScoreBoardTeamInfo(
-                    Component.empty(),
-                    Component.empty(),
-                    Component.empty(),
-                    NameTagVisibility.NEVER,
-                    CollisionRule.NEVER,
-                    NamedTextColor.WHITE,
-                    OptionData.NONE,
-                )
-            send(
-                WrapperPlayServerTeams(
-                    teamNameFor(handle),
-                    TeamMode.CREATE,
-                    teamInfo,
-                    listOf(profileName),
-                )
+        val protocolVersion = versionResolver(viewer)
+        val skinMetadata = SkinLayersMetadataIndex.buildMetadata(protocolVersion)
+        if (skinMetadata.isNotEmpty()) {
+            send(WrapperPlayServerEntityMetadata(ghostId, skinMetadata))
+        } else {
+            DebugUtils.send(
+                Level.FINE,
+                "Skipping skin-layers EntityData for ${viewer.name} (version=${protocolVersion?.releaseName ?: "unknown"}).",
             )
         }
+
+        val teamInfo =
+            ScoreBoardTeamInfo(
+                Component.empty(),
+                Component.empty(),
+                Component.empty(),
+                NameTagVisibility.NEVER,
+                CollisionRule.NEVER,
+                NamedTextColor.WHITE,
+                OptionData.NONE,
+            )
+        send(
+            WrapperPlayServerTeams(
+                teamNameFor(handle),
+                TeamMode.CREATE,
+                teamInfo,
+                listOf(profileName),
+            )
+        )
 
         updateScale(viewer, handle, scale)
         DebugUtils.send("Spawned preview ghost (id=$ghostId, scale=$scale) for ${viewer.name}")

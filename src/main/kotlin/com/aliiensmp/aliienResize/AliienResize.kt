@@ -18,7 +18,9 @@ import com.aliiensmp.aliienResize.economy.CurrencyManager
 import com.aliiensmp.aliienResize.hooks.PapiExpansion
 import com.aliiensmp.aliienResize.hooks.VaultExpansion
 import com.aliiensmp.aliienResize.listeners.PlayerConnectionListener
+import com.aliiensmp.aliienResize.listeners.TeleportationListener
 import com.aliiensmp.aliienResize.listeners.WorldListener
+import com.aliiensmp.aliienResize.preview.PacketEventsGhostAdapter
 import com.aliiensmp.aliienResize.preview.PreviewService
 import com.aliiensmp.aliienResize.utils.FileUtils
 import com.aliiensmp.core.AliienCore
@@ -29,7 +31,6 @@ import com.aliiensmp.core.utils.DebugUtils
 import com.aliiensmp.core.utils.MessageUtils
 import com.aliiensmp.core.utils.updatechecker.UpdateChecker
 import com.aliiensmp.core.utils.updatechecker.UpdateNotifyListener
-import com.github.retrooper.packetevents.PacketEvents
 import java.util.*
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -114,6 +115,7 @@ class AliienResize : JavaPlugin() {
     override fun onDisable() {
         DebugUtils.send("AliienResize disable sequence initiated. Cleaning up preview sessions...")
         if (::previewService.isInitialized) {
+            previewService.shutdown()
             server.onlinePlayers.forEach { player ->
                 if (previewService.getPlayerPreviewSession(player.uniqueId) != null) {
                     with(previewService) { player.leavePreviewMode(isLeaveEvent = true) }
@@ -160,30 +162,18 @@ class AliienResize : JavaPlugin() {
     }
 
     private fun setupPreviewService() {
-        val packetEvents = server.pluginManager.getPlugin("packetevenets")
+        val packetEvents = server.pluginManager.getPlugin("packetevents")
         val isPacketEventsOn =
-            packetEvents != null && packetEvents.isEnabled && isPacketEventsApiReady()
+            packetEvents != null && packetEvents.isEnabled && PacketEventsGhostAdapter.isApiReady()
         if (Settings.PREVIEW_ENABLED && !isPacketEventsOn) {
             logger.warning(
                 "Preview mode is enabled in settings.yml, but PacketEvents is missing, disabled, or not initialized; disabling preview mode."
             )
         }
-        previewService = PreviewService(this, isPreviewAvailable = isPacketEventsOn)
+        val ghostAdapter = if (isPacketEventsOn) PacketEventsGhostAdapter() else null
+        previewService = PreviewService(this, ghostAdapter)
         DebugUtils.send("PreviewService initialized.")
     }
-
-    private fun isPacketEventsApiReady(): Boolean =
-        runCatching {
-                val api = PacketEvents.getAPI() ?: return@runCatching false
-                api.isLoaded && api.isInitialized
-            }
-            .getOrElse { ex ->
-                DebugUtils.send(
-                    Level.WARNING,
-                    "PacketEvents API readiness check failed: ${ex.message}",
-                )
-                false
-            }
 
     private fun handleConfigConversion() {
         val menuLayoutConverter = MenuLayoutConverter(mainMenuFile, sizesFile)
@@ -216,6 +206,7 @@ class AliienResize : JavaPlugin() {
         DebugUtils.send("Registering Bukkit listeners.")
         server.pluginManager.registerEvents(WorldListener(this), this)
         server.pluginManager.registerEvents(PlayerConnectionListener(this), this)
+        server.pluginManager.registerEvents(TeleportationListener(this), this)
     }
 
     private fun setupPapiHook() {

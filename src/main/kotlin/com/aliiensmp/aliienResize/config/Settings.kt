@@ -37,6 +37,8 @@ object Settings {
 
     @Key("preview.enabled") var PREVIEW_ENABLED = false
 
+    @Key("preview.max-distance") var PREVIEW_MAX_DISTANCE = 50.0
+
     @Key("preview.npc.x") var PREVIEW_NPC_X = 0.0
 
     @Key("preview.npc.y") var PREVIEW_NPC_Y = 0.0

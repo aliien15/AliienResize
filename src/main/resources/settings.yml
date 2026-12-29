@@ -128,6 +128,10 @@ scale:
 # IMPORTANT: this feature required PacketEvents
 preview:
   enabled: false
+  # How far can players get from the preview NPC before they get kicked out of
+  # the preview mode
+  # Set -1 to disable this (I wouldn't recommend it though)
+  max-distance: 50.0
   # Location of the preview NPC that players will see when previewing
   # You can use the "/resize admin setpreview npc" in-game instead of setting each value
   # manually here

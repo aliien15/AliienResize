@@ -2,21 +2,29 @@ package com.aliiensmp.aliienResize
 
 import be.seeseemelk.mockbukkit.MockBukkit
 import com.aliiensmp.aliienResize.config.Settings
+import com.aliiensmp.aliienResize.listeners.TeleportationListener
 import com.aliiensmp.aliienResize.preview.GhostHandle
 import com.aliiensmp.aliienResize.preview.PreviewGhostAdapter
 import com.aliiensmp.aliienResize.preview.PreviewService
 import com.aliiensmp.core.config.ConfigManager
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import java.util.function.Consumer
 import org.bukkit.GameMode
 import org.bukkit.Location
 import org.bukkit.NamespacedKey
 import org.bukkit.entity.Player
+import org.bukkit.event.player.PlayerTeleportEvent
+import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause
 import org.bukkit.persistence.PersistentDataContainer
 import org.bukkit.persistence.PersistentDataType
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.any
@@ -75,6 +83,154 @@ class PreviewTest : PluginFixture() {
         val scheduler = immediateScheduler()
         `when`(viewer.scheduler).thenReturn(scheduler)
         `when`(viewer.teleportAsync(previewLocation)).thenReturn(entryTeleport)
+    }
+
+    private class Leash(
+        val task: ScheduledTask,
+        val check: Consumer<ScheduledTask>,
+        val retire: Runnable,
+    )
+
+    private fun captureLeashes(): List<Leash> {
+        val scheduled = mutableListOf<Leash>()
+        val scheduler = viewer.scheduler
+        `when`(scheduler.runAtFixedRate(eq(plugin), any(), any(), eq(10L), eq(10L))).thenAnswer {
+            invocation ->
+            val task = mock(ScheduledTask::class.java)
+            scheduled.add(Leash(task, invocation.getArgument(1), invocation.getArgument(2)))
+            task
+        }
+        return scheduled
+    }
+
+    @AfterEach
+    fun cleanUpLeashes() {
+        service.shutdown()
+        ConfigManager.bindConfig(config("settings"), Settings)
+    }
+
+    @Test
+    fun `listener blocks only spectate teleports while the player is in preview`() {
+        `when`(plugin.previewService).thenReturn(service)
+        val listener = TeleportationListener(plugin)
+        val beforePreview =
+            PlayerTeleportEvent(viewer, originalLocation, previewLocation, TeleportCause.SPECTATE)
+
+        listener.onTeleportation(beforePreview)
+        assertFalse(beforePreview.isCancelled)
+
+        with(service) { viewer.enterPreviewMode(1.75) }
+        entryTeleport.complete(true)
+        val spectate =
+            PlayerTeleportEvent(viewer, previewLocation, originalLocation, TeleportCause.SPECTATE)
+        val pluginTeleport =
+            PlayerTeleportEvent(viewer, previewLocation, originalLocation, TeleportCause.PLUGIN)
+
+        listener.onTeleportation(spectate)
+        listener.onTeleportation(pluginTeleport)
+        assertTrue(spectate.isCancelled)
+        assertFalse(pluginTeleport.isCancelled)
+
+        with(service) { viewer.leavePreviewMode(isLeaveEvent = true) }
+        val afterPreview =
+            PlayerTeleportEvent(viewer, previewLocation, originalLocation, TeleportCause.SPECTATE)
+        listener.onTeleportation(afterPreview)
+        assertFalse(afterPreview.isCancelled)
+    }
+
+    @Test
+    fun `failed ghost spawn ends preview and requests return teleport`() {
+        val scheduled = captureLeashes()
+        `when`(ghostAdapter.spawnGhost(viewer, ghostLocation, 1.75)).thenReturn(null)
+        `when`(viewer.teleportAsync(originalLocation)).thenReturn(CompletableFuture<Boolean>())
+
+        with(service) { viewer.enterPreviewMode(1.75) }
+        entryTeleport.complete(true)
+
+        assertNull(service.getPlayerPreviewSession(playerId))
+        assertTrue(scheduled.isEmpty())
+        verify(viewer).teleportAsync(originalLocation)
+    }
+
+    @Test
+    fun `leash measures from the NPC and exits beyond the configured radius`() {
+        Settings.PREVIEW_MAX_DISTANCE = 2.0
+        val scheduled = captureLeashes()
+        `when`(viewer.teleportAsync(originalLocation)).thenReturn(CompletableFuture<Boolean>())
+
+        with(service) { viewer.enterPreviewMode(1.75) }
+        entryTeleport.complete(true)
+        val leash = scheduled.single()
+        `when`(viewer.location).thenReturn(ghostLocation.clone().add(-2.0, 0.0, 0.0))
+        leash.check.accept(leash.task)
+        assertSame(ghost, service.getPlayerPreviewSession(playerId)?.ghost)
+        verify(leash.task, never()).cancel()
+
+        `when`(viewer.location).thenReturn(ghostLocation.clone().add(-2.25, 0.0, 0.0))
+        leash.check.accept(leash.task)
+
+        assertNull(service.getPlayerPreviewSession(playerId))
+        verify(leash.task).cancel()
+        verify(ghostAdapter).destroyGhost(viewer, ghost)
+        verify(viewer).teleportAsync(originalLocation)
+    }
+
+    @Test
+    fun `leash exits preview after a world change`() {
+        val scheduled = captureLeashes()
+        `when`(viewer.teleportAsync(originalLocation)).thenReturn(CompletableFuture<Boolean>())
+        with(service) { viewer.enterPreviewMode(1.75) }
+        entryTeleport.complete(true)
+
+        val leash = scheduled.single()
+        leash.check.accept(leash.task)
+
+        assertNull(service.getPlayerPreviewSession(playerId))
+        verify(leash.task).cancel()
+        verify(viewer).teleportAsync(originalLocation)
+    }
+
+    @Test
+    fun `disabled radius does not schedule a leash`() {
+        Settings.PREVIEW_MAX_DISTANCE = -1.0
+        val scheduled = captureLeashes()
+
+        with(service) { viewer.enterPreviewMode(1.75) }
+        entryTeleport.complete(true)
+
+        assertEquals(0, scheduled.size)
+        assertSame(ghost, service.getPlayerPreviewSession(playerId)?.ghost)
+    }
+
+    @Test
+    fun `late failure and retired callback leave the replacement leash active`() {
+        val scheduled = captureLeashes()
+        with(service) { viewer.enterPreviewMode(1.75) }
+        with(service) { viewer.leavePreviewMode(isLeaveEvent = true) }
+
+        val secondTeleport = CompletableFuture<Boolean>()
+        `when`(viewer.teleportAsync(previewLocation)).thenReturn(secondTeleport)
+        with(service) { viewer.enterPreviewMode(1.75) }
+        secondTeleport.complete(true)
+        val oldLeash = scheduled.single()
+        with(service) { viewer.leavePreviewMode(isLeaveEvent = true) }
+        verify(oldLeash.task).cancel()
+
+        val currentTeleport = CompletableFuture<Boolean>()
+        `when`(viewer.teleportAsync(previewLocation)).thenReturn(currentTeleport)
+        with(service) { viewer.enterPreviewMode(1.75) }
+        currentTeleport.complete(true)
+        val replacement = service.getPlayerPreviewSession(playerId)
+        val currentLeash = scheduled.last()
+
+        entryTeleport.complete(false)
+        oldLeash.retire.run()
+
+        assertSame(replacement, service.getPlayerPreviewSession(playerId))
+        verify(currentLeash.task, never()).cancel()
+        service.shutdown()
+        service.shutdown()
+        verify(currentLeash.task).cancel()
     }
 
     @Test

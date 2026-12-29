@@ -26,9 +26,11 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
@@ -52,6 +54,18 @@ class PacketEventsGhostAdapterTest {
     @AfterEach
     fun restorePacketEventsApi() {
         PacketEvents.setAPI(previousApi)
+    }
+
+    @Test
+    fun `missing packet sender does not create a ghost handle`() {
+        val viewer = mock(Player::class.java)
+        val adapter =
+            PacketEventsGhostAdapter(
+                packetSender = { null },
+                versionResolver = { error("No packet should be built without a sender") },
+            )
+
+        assertNull(adapter.spawnGhost(viewer, Location(null, 1.0, 2.0, 3.0), 1.75))
     }
 
     @ParameterizedTest
