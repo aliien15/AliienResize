@@ -39,20 +39,20 @@ class PreviewService(
     fun isInPreview(playerUuid: UUID): Boolean = playersInPreview.containsKey(playerUuid)
 
     fun Player.enterPreviewMode(previewScale: Double) {
+        if (!Settings.PREVIEW_ENABLED) {
+            DebugUtils.send(
+                "Player ${this.name} tried to enter the preview mode, but this feature is disabled."
+            )
+            MessageUtils.send(this, Messages.PREFIX, Messages.PREVIEW_DISABLED)
+            return
+        }
+
         if (ghostAdapter == null) {
             DebugUtils.send(
                 Level.WARNING,
                 "Player ${this.name} tried to enter preview mode, but this feature is currently not available (check if you have PacketEvents on your server)",
             )
             MessageUtils.send(this, Messages.PREFIX, Messages.PREVIEW_FAIL)
-            return
-        }
-
-        if (!Settings.PREVIEW_ENABLED) {
-            DebugUtils.send(
-                "Player ${this.name} tried to enter the preview mode, but this feature is disabled."
-            )
-            MessageUtils.send(this, Messages.PREFIX, Messages.PREVIEW_DISABLED)
             return
         }
 

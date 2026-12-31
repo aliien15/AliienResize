@@ -1,12 +1,14 @@
 package com.aliiensmp.aliienResize
 
 import be.seeseemelk.mockbukkit.MockBukkit
+import com.aliiensmp.aliienResize.config.Messages
 import com.aliiensmp.aliienResize.config.Settings
 import com.aliiensmp.aliienResize.listeners.TeleportationListener
 import com.aliiensmp.aliienResize.preview.GhostHandle
 import com.aliiensmp.aliienResize.preview.PreviewGhostAdapter
 import com.aliiensmp.aliienResize.preview.PreviewService
 import com.aliiensmp.core.config.ConfigManager
+import com.aliiensmp.core.utils.MessageUtils
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -33,6 +35,7 @@ import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.eq
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockStatic
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
@@ -343,6 +346,21 @@ class PreviewTest : PluginFixture() {
         entryTeleport.complete(false)
         assertNull(service.getPlayerPreviewSession(playerId))
         verify(viewer, never()).gameMode = GameMode.SPECTATOR
+    }
+
+    @Test
+    fun `disabled preview reports disabled even without PacketEvents`() {
+        Settings.PREVIEW_ENABLED = false
+        val unavailableService = PreviewService(plugin)
+
+        mockStatic(MessageUtils::class.java).use { messages ->
+            with(unavailableService) { viewer.enterPreviewMode(1.75) }
+
+            messages.verify {
+                MessageUtils.send(viewer, Messages.PREFIX, Messages.PREVIEW_DISABLED)
+            }
+            messages.verifyNoMoreInteractions()
+        }
     }
 
     @Test
