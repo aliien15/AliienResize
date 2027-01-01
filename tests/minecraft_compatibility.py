@@ -158,7 +158,7 @@ def server_console(path):
         raise
 
 
-def run_server(row, plugin, probe, directory, java, timeout):
+def run_server(row, plugin, probe, packetevents, directory, java, timeout):
     if directory.exists():
         raise ValueError(f"Use a fresh server directory: {directory}")
 
@@ -167,6 +167,7 @@ def run_server(row, plugin, probe, directory, java, timeout):
     (directory / "plugins").mkdir()
     shutil.copyfile(probe, directory / "plugins/AliienResizeCompatibility.jar")
     shutil.copyfile(plugin, directory / "plugins/AliienResize.jar")
+    shutil.copyfile(packetevents, directory / "plugins/PacketEvents.jar")
 
     with zipfile.ZipFile(plugin) as jar:
         settings = jar.read("settings.yml").decode("utf-8")
@@ -238,6 +239,8 @@ def run_server(row, plugin, probe, directory, java, timeout):
                 raise RuntimeError(f"Server exited with status {process.returncode}")
             if not result or result.get("success") is not True:
                 raise RuntimeError(f"Probe failed or never completed: {result}")
+            if result.get("resizeAndPackets") is not True:
+                raise RuntimeError(f"Missing resize and packet verification: {result}")
             if result.get("minecraft") != row["minecraft"]:
                 raise RuntimeError(f"Wrong Minecraft runtime: {result}")
             if result.get("folia") != (row["project"] == "folia"):
@@ -264,6 +267,7 @@ def main():
     run = sub.add_parser("run")
     run.add_argument("--target", required=True, help="One JSON matrix row")
     run.add_argument("--probe", type=Path, required=True)
+    run.add_argument("--packetevents", type=Path, required=True)
     run.add_argument("--plugin", type=Path, required=True)
     run.add_argument("--directory", type=Path, required=True)
     run.add_argument("--java", default="java")
@@ -291,6 +295,7 @@ def main():
             row,
             args.plugin.resolve(),
             args.probe.resolve(),
+            args.packetevents.resolve(),
             args.directory.resolve(),
             args.java,
             args.timeout,

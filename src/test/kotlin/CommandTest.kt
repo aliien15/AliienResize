@@ -8,6 +8,7 @@ import com.aliiensmp.aliienResize.data.PlayerDataService
 import com.aliiensmp.aliienResize.database.options.None
 import com.aliiensmp.aliienResize.listeners.PlayerConnectionListener
 import com.aliiensmp.aliienResize.listeners.WorldListener
+import com.aliiensmp.aliienResize.preview.PreviewService
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import net.kyori.adventure.text.Component
@@ -19,6 +20,7 @@ import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerChangedWorldEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.persistence.PersistentDataContainer
 import org.bukkit.util.BoundingBox
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
@@ -37,6 +39,7 @@ class CommandTest : PluginFixture() {
         val block = mock(Block::class.java)
         val scheduler = immediateScheduler()
         val service = PlayerDataService(plugin)
+        val persistentData = mock(PersistentDataContainer::class.java)
         val id = UUID.randomUUID()
         `when`(target.uniqueId).thenReturn(id)
         `when`(target.name).thenReturn("Test")
@@ -46,10 +49,14 @@ class CommandTest : PluginFixture() {
         `when`(world.getBlockAt(anyInt(), anyInt(), anyInt())).thenReturn(block)
         `when`(block.boundingBox).thenReturn(BoundingBox(0.0, 2.0, 0.0, 1.0, 3.0, 1.0))
         `when`(target.scheduler).thenReturn(scheduler)
+        `when`(target.persistentDataContainer).thenReturn(persistentData)
         `when`(plugin.playerDataService).thenReturn(service)
+        `when`(plugin.name).thenReturn("AliienResize")
+        val previewService = PreviewService(plugin)
+        `when`(plugin.previewService).thenReturn(previewService)
         `when`(plugin.databaseProvider).thenReturn(None())
         `when`(plugin.databaseReady).thenReturn(CompletableFuture.completedFuture(true))
-        val connections = PlayerConnectionListener(plugin, service)
+        val connections = PlayerConnectionListener(plugin)
         val commands = PlayerCommands(plugin)
         val admin = AdminCommands(plugin)
         val data = service.getPlayerData(id)

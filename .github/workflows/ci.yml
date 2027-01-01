@@ -69,21 +69,41 @@ jobs:
             target/surefire-reports/
             target/site/jacoco/
           retention-days: 14
+      - name: Record verified plugin checksum
+        working-directory: target
+        run: |
+          shopt -s nullglob
+          artifacts=(AliienResize-*.jar)
+          if (( ${#artifacts[@]} != 1 )); then
+            echo "Expected exactly one verified AliienResize JAR" >&2
+            exit 1
+          fi
+          sha256sum "${artifacts[0]}" > AliienResize.sha256
       - name: Upload verified plugin JAR
         uses: actions/upload-artifact@v7.0.2
         with:
           name: AliienResize
-          path: target/AliienResize-*.jar
+          path: |
+            target/AliienResize-*.jar
+            target/AliienResize.sha256
           if-no-files-found: error
           retention-days: 14
       - name: Package the real-server probe separately
         if: github.event_name == 'pull_request'
         run: jar cf target/ResizeProbe.jar -C target/test-classes probe -C tests/probe plugin.yml
+      - name: Fetch and verify the PacketEvents runtime for the probe
+        run: |
+          version=$(python3 -c 'from xml.etree import ElementTree as ET; print(ET.parse("pom.xml").findtext("{*}properties/{*}packetevents.version"))')
+          curl --fail --location --retry 3 --output target/PacketEvents.jar \
+            "https://github.com/retrooper/packetevents/releases/download/v${version}/packetevents-spigot-${version}.jar"
+          echo "7574f06ce5bbe2fc6c342c220465eeba4bae95b1aa9765d7ae2c636f370ddd53  target/PacketEvents.jar" | sha256sum -c -
       - uses: actions/upload-artifact@v7.0.2
         if: github.event_name == 'pull_request'
         with:
           name: resize-probe
-          path: target/ResizeProbe.jar
+          path: |
+            target/ResizeProbe.jar
+            target/PacketEvents.jar
           if-no-files-found: error
           retention-days: 7
 
@@ -139,13 +159,17 @@ jobs:
         with:
           name: resize-probe
           path: compatibility-artifact
-      - name: Test the verified plugin on the real server
+      - name: Verify the release JAR checksum
+        working-directory: compatibility-artifact
+        run: sha256sum -c AliienResize.sha256
+      - name: Test resize and preview packets on the real server
         env:
           COMPATIBILITY_TARGET: ${{ toJSON(matrix) }}
         run: |
           python3 tests/minecraft_compatibility.py run \
             --target "$COMPATIBILITY_TARGET" \
             --probe compatibility-artifact/ResizeProbe.jar \
+            --packetevents compatibility-artifact/PacketEvents.jar \
             --plugin compatibility-artifact/AliienResize-*.jar \
             --directory target/minecraft-server
       - name: Upload server logs and probe result

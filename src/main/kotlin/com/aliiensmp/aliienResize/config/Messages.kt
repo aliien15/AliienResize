@@ -90,4 +90,25 @@ object Messages {
     @Key("messages.clearconfig.fail")
     var CLEARCONFIG_FAIL: String =
         "&cFailed to convert config (there is either nothing to be cleared or there was an error in console)"
+
+    @Key("messages.preview.success")
+    var PREVIEW_SUCCESS =
+        "&aYou have entered the preview mode, use /resize leave to leave the preview mode!"
+
+    @Key("messages.preview.leave") var PREVIEW_LEAVE = "&aYou have left the preview mode!"
+
+    @Key("messages.preview.already") var PREVIEW_ALREADY = "&cYou are already in the preview mode!"
+
+    @Key("messages.preview.not-in") var PREVIEW_NOT_IN = "&cYou are not in the preview mode!"
+
+    @Key("messages.preview.disabled") var PREVIEW_DISABLED = "&cThis feature is disabled!"
+
+    @Key("messages.preview.fail")
+    var PREVIEW_FAIL = "&cFailed to enter preview mode, please try again later."
+
+    @Key("messages.preview.success-admin")
+    var PREVIEW_SUCCESS_ADMIN = "&aYou have successfully set a new preview location!"
+
+    @Key("messages.preview.fail-admin")
+    var PREVIEW_FAIL_ADMIN = "&cFailed to set a new preview location!"
 }

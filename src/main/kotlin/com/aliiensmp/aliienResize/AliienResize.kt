@@ -18,7 +18,10 @@ import com.aliiensmp.aliienResize.economy.CurrencyManager
 import com.aliiensmp.aliienResize.hooks.PapiExpansion
 import com.aliiensmp.aliienResize.hooks.VaultExpansion
 import com.aliiensmp.aliienResize.listeners.PlayerConnectionListener
+import com.aliiensmp.aliienResize.listeners.TeleportationListener
 import com.aliiensmp.aliienResize.listeners.WorldListener
+import com.aliiensmp.aliienResize.preview.PacketEventsGhostAdapter
+import com.aliiensmp.aliienResize.preview.PreviewService
 import com.aliiensmp.aliienResize.utils.FileUtils
 import com.aliiensmp.core.AliienCore
 import com.aliiensmp.core.config.ConfigManager
@@ -65,6 +68,9 @@ class AliienResize : JavaPlugin() {
     lateinit var playerDataService: PlayerDataService
         private set
 
+    lateinit var previewService: PreviewService
+        private set
+
     lateinit var fileUtils: FileUtils
         private set
 
@@ -90,6 +96,8 @@ class AliienResize : JavaPlugin() {
         playerDataService = PlayerDataService(this)
         DebugUtils.send("PlayerDataService initialized.")
 
+        setupPreviewService()
+
         fileUtils = FileUtils(this)
         DebugUtils.send("FileUtils initialized.")
 
@@ -105,7 +113,17 @@ class AliienResize : JavaPlugin() {
     }
 
     override fun onDisable() {
-        DebugUtils.send("AliienResize disable sequence initiated. Saving all online players...")
+        DebugUtils.send("AliienResize disable sequence initiated. Cleaning up preview sessions...")
+        if (::previewService.isInitialized) {
+            previewService.shutdown()
+            server.onlinePlayers.forEach { player ->
+                if (previewService.getPlayerPreviewSession(player.uniqueId) != null) {
+                    with(previewService) { player.leavePreviewMode(isLeaveEvent = true) }
+                }
+            }
+        }
+
+        DebugUtils.send("Saving all online players...")
         if (::playerDataService.isInitialized) {
             val saveTasks =
                 server.onlinePlayers.map { player -> playerDataService.savePlayer(player.uniqueId) }
@@ -143,12 +161,26 @@ class AliienResize : JavaPlugin() {
         logger.info("AliienResize disabled!")
     }
 
+    private fun setupPreviewService() {
+        val packetEvents = server.pluginManager.getPlugin("packetevents")
+        val isPacketEventsOn =
+            packetEvents != null && packetEvents.isEnabled && PacketEventsGhostAdapter.isApiReady()
+        if (Settings.PREVIEW_ENABLED && !isPacketEventsOn) {
+            logger.warning(
+                "Preview mode is enabled in settings.yml, but PacketEvents is missing, disabled, or not initialized; disabling preview mode."
+            )
+        }
+        val ghostAdapter = if (isPacketEventsOn) PacketEventsGhostAdapter() else null
+        previewService = PreviewService(this, ghostAdapter)
+        DebugUtils.send("PreviewService initialized.")
+    }
+
     private fun handleConfigConversion() {
         val menuLayoutConverter = MenuLayoutConverter(mainMenuFile, sizesFile)
 
         if (!menuLayoutConverter.needsConverting()) {
             DebugUtils.send(
-                "Menu layout convertion detected as not needed, therefore it is being skipped."
+                "Menu layout conversion detected as not needed, therefore it is being skipped."
             )
             return
         }
@@ -173,7 +205,8 @@ class AliienResize : JavaPlugin() {
     private fun setupListeners() {
         DebugUtils.send("Registering Bukkit listeners.")
         server.pluginManager.registerEvents(WorldListener(this), this)
-        server.pluginManager.registerEvents(PlayerConnectionListener(this, playerDataService), this)
+        server.pluginManager.registerEvents(PlayerConnectionListener(this), this)
+        server.pluginManager.registerEvents(TeleportationListener(this), this)
     }
 
     private fun setupPapiHook() {

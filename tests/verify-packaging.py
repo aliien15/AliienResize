@@ -15,7 +15,7 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def verify(artifact, version, kotlin_version, paper_version):
+def verify(artifact, version, kotlin_version, paper_version, sqlite_version):
     with ZipFile(artifact) as jar:
         names = set(jar.namelist())
         for entry in (
@@ -33,6 +33,7 @@ def verify(artifact, version, kotlin_version, paper_version):
             'co/aikar/commands/', 'org/bstats/', 'org/bukkit/', 'io/papermc/',
             'me/clip/placeholderapi/', 'kotlin/', 'org/junit/',
             'org/sqlite/', 'org/h2/', 'com/mysql/', 'org/mariadb/jdbc/',
+            'probe/', 'com/github/retrooper/packetevents/', 'io/github/retrooper/packetevents/',
             'org/junit/', 'org/mockito/', 'be/seeseemelk/mockbukkit/', 'org/mockbukkit/',
             'com/aliiensmp/aliienresize/core/lib/mysql/',
             'com/aliiensmp/aliienresize/core/lib/mariadb/',
@@ -60,7 +61,7 @@ def verify(artifact, version, kotlin_version, paper_version):
             f'org.jetbrains.kotlin:kotlin-stdlib:{kotlin_version}',
             'com.mysql:mysql-connector-j:26.10.0',
             'org.mariadb.jdbc:mariadb-java-client:4.0.0',
-            'org.xerial:sqlite-jdbc:3.54.1.0',
+            f'org.xerial:sqlite-jdbc:{sqlite_version}',
             'com.h2database:h2:2.2.224',
         }
         require(len(libraries) == len(expected) and set(libraries) == expected,
@@ -87,4 +88,7 @@ if __name__ == '__main__':
     artifact = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'target' / f'AliienResize-{version}.jar'
     paper = pom.findtext("m:dependencies/m:dependency[m:artifactId='paper-api']/m:version", namespaces=NS)
 
-    verify(artifact, version, kotlin_version, paper.split('-', 1)[0])
+    sqlite = pom.findtext(
+        "m:dependencies/m:dependency[m:artifactId='sqlite-jdbc']/m:version", namespaces=NS
+    )
+    verify(artifact, version, kotlin_version, paper.split('-', 1)[0], sqlite)
